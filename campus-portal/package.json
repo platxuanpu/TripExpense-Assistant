@@ -1,0 +1,18 @@
+{
+  "name": "tripexpense-campus-portal",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "TripExpense Assistant（出差报销助手）校内推广 H5、一页纸上手指引、GitHub 自动定时镜像同步与教职工反馈收集服务",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "start": "node server/server.mjs",
+    "sync": "node server/sync-releases.mjs --once",
+    "sync:dry": "node server/sync-releases.mjs --once --dry-run",
+    "build:media": "node scripts/build-media.mjs",
+    "package:docker": "node scripts/package-deploy.mjs",
+    "test": "node test/portal.test.mjs"
+  }
+}

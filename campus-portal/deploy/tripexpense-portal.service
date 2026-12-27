@@ -1,0 +1,19 @@
+[Unit]
+Description=TripExpense Assistant Campus Portal & Auto-Mirror Service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/tripexpense-portal
+EnvironmentFile=-/opt/tripexpense-portal/.env
+ExecStart=/usr/bin/node /opt/tripexpense-portal/server/server.mjs
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

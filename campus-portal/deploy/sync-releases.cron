@@ -1,0 +1,5 @@
+# 纯静态 Nginx 托管方案专用 Cron 示例（如果不运行常驻 Node 服务，只用系统定时同步）
+# 将本行加入 crontab -e（每 15 分钟自动检查 GitHub Releases 并下载校验到本地 public/downloads 与 public/releases.json）
+# 注意：建议配合 flock 防止上一次大文件下载未完成时重叠执行
+
+*/15 * * * * flock -n /tmp/tripexpense-sync.lock /usr/bin/node /opt/tripexpense-portal/server/sync-releases.mjs --once >> /var/log/tripexpense-sync.log 2>&1

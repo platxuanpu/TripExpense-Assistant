@@ -64,9 +64,36 @@ jobs:
           path: release/*.exe
           if-no-files-found: error
 
+  build-campus-portal:
+    name: 校验与打包校内发布页 (Docker 部署包)
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: 校验校内发布页元数据与仓库地址一致性
+        run: node scripts/sync-campus-portal.mjs --check
+      - name: 校验校内发布页 JS/MJS 语法
+        run: |
+          for f in campus-portal/server/*.mjs campus-portal/public/*.js campus-portal/scripts/*.mjs campus-portal/test/*.mjs scripts/sync-campus-portal.mjs scripts/pack-campus-portal.mjs; do
+            node --check "$f"
+          done
+      - name: 运行校内发布页全链路测试
+        run: npm --prefix campus-portal test
+      - name: 打包校内发布页 Docker Compose 部署包 (.tar.gz)
+        run: node scripts/pack-campus-portal.mjs --check
+      - uses: actions/upload-artifact@v4
+        with:
+          name: campus-portal-package
+          path: release/tripexpense-campus-portal-docker-v*.tar.gz
+          if-no-files-found: error
+
   publish-release:
     name: 发布 GitHub Release
-    needs: [build-mac, build-win]
+    needs: [build-mac, build-win, build-campus-portal]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -79,7 +106,7 @@ jobs:
         shell: bash
         run: |
           cd artifacts
-          for f in macos-installers/*.dmg windows-installers/*.exe; do
+          for f in macos-installers/*.dmg windows-installers/*.exe campus-portal-package/*.tar.gz; do
             sum=$(sha256sum "$f" | awk '{print $1}')
             echo "$sum  $(basename "$f")"
           done > SHA256SUMS.txt
@@ -92,4 +119,5 @@ jobs:
           files: |
             artifacts/macos-installers/*.dmg
             artifacts/windows-installers/*.exe
+            artifacts/campus-portal-package/*.tar.gz
             artifacts/SHA256SUMS.txt

@@ -1,0 +1,44 @@
+services:
+  tripexpense-portal:
+    build: .
+    image: tripexpense-campus-portal:latest
+    container_name: tripexpense-campus-portal
+    restart: unless-stopped
+    ports:
+      # 宿主机绑定地址与端口：接本机 Nginx 且 TRUST_PROXY=true 时强烈建议设置 HOST_BIND=127.0.0.1，防止绕过反代伪造 X-Forwarded-For
+      - "${HOST_BIND:-0.0.0.0}:${HOST_PORT:-8787}:8787"
+    env_file:
+      - .env
+    environment:
+      - TZ=Asia/Shanghai
+      - HOST=0.0.0.0
+      - PORT=8787
+      - TRUST_PROXY=${TRUST_PROXY:-false}
+      - USE_NGINX_DOWNLOADS_BEACON=${USE_NGINX_DOWNLOADS_BEACON:-false}
+      - CLIENT_REFRESH_MINUTES=${CLIENT_REFRESH_MINUTES:-10}
+      - ORG_NAME=${ORG_NAME:-黔东南理工职业学院 · 教育技术与信息中心}
+      - SUPPORT_INFO=${SUPPORT_INFO:-教育技术与信息中心技术支持（也可直接在下方花 30 秒提交问题反馈，我们高频迭代更新）}
+      - SYNC_INTERVAL_MINUTES=${SYNC_INTERVAL_MINUTES:-15}
+      - SYNC_ON_STARTUP=${SYNC_ON_STARTUP:-true}
+      - KEEP_RELEASES=${KEEP_RELEASES:-1}
+      - HISTORY_RELEASES=${HISTORY_RELEASES:-5}
+      # 如校内服务器访问 GitHub 需经出口代理，可在 .env 中设置 HTTP_PROXY / HTTPS_PROXY
+      - HTTP_PROXY=${HTTP_PROXY:-}
+      - HTTPS_PROXY=${HTTPS_PROXY:-}
+      - NO_PROXY=${NO_PROXY:-localhost,127.0.0.1}
+    volumes:
+      # 持久化版本元数据、教职工反馈（feedback.csv/jsonl）、下载统计及自动同步的最新版安装包
+      # 支持在 .env 中设置 DATA_VOLUME / DOWNLOADS_VOLUME 指向独立挂载卷或外部目录（如 /var/lib/tripexpense-portal/data），实现无损覆盖升级
+      - ${DATA_VOLUME:-./data}:/app/data
+      - ${DOWNLOADS_VOLUME:-./public/downloads}:/app/public/downloads
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8787/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

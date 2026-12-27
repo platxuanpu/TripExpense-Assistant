@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#f5f0e6" />
+  <meta
+    name="description"
+    content="黔东南理工职业学院出差报销助手（TripExpense Assistant）：把发票、12306压缩包、通知一把拖进来，3分钟自动出齐5套标准报销单据，纯本机离线免费，含校内高速下载与Win/Mac首次放行图解。"
+  />
+  <meta property="og:title" content="出差报销助手 · 3 分钟出齐 5 套标准报销单据（校内免费离线）" />
+  <meta
+    property="og:description"
+    content="发票整夹一把拖入，内置46号文96城标准，直接打印交财务。含校内高速下载、23秒演示视频与Win/Mac首次放行步骤。"
+  />
+  <meta property="og:image" content="./media/poster.png" />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <title>出差报销助手 · 校内推广与上手指引 | QDNPC</title>
+  <link rel="stylesheet" href="./styles.css?v=7" />
+</head>
+<body>
+  <!-- 顶部极细阅读进度条 -->
+  <div class="scroll-progress-track" aria-hidden="true">
+    <div class="scroll-progress-bar" id="scrollProgressBar"></div>
+  </div>
+
+  <!-- 柔和宣纸氛围光晕背景层 -->
+  <div class="ambient-bg" aria-hidden="true">
+    <span class="ambient-orb orb-warm"></span>
+    <span class="ambient-orb orb-navy"></span>
+  </div>
+
+  <!-- 极简单层毛玻璃吸顶导航 -->
+  <header class="site-header" id="top">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="出差报销助手首页">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 512 512" width="32" height="32">
+            <defs>
+              <linearGradient id="navBg" x1="64" y1="40" x2="448" y2="472" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#1e64a8" />
+                <stop offset="55%" stop-color="#14457a" />
+                <stop offset="100%" stop-color="#0c2b4f" />
+              </linearGradient>
+              <linearGradient id="navTeal" x1="160" y1="150" x2="360" y2="250" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#0ea5a0" />
+                <stop offset="100%" stop-color="#147864" />
+              </linearGradient>
+            </defs>
+            <rect x="36" y="36" width="440" height="440" rx="102" fill="url(#navBg)" />
+            <path
+              d="M 156 108 H 356 A 28 28 0 0 1 384 136 V 240 A 20 20 0 0 0 384 280 V 376 A 28 28 0 0 1 356 404 H 156 A 28 28 0 0 1 128 376 V 280 A 20 20 0 0 0 128 240 V 136 A 28 28 0 0 1 156 108 Z"
+              fill="#ffffff"
+            />
+            <line x1="158" y1="260" x2="354" y2="260" stroke="#c3d4e6" stroke-width="6" stroke-dasharray="12 12" />
+            <path d="M 168 214 Q 232 152 316 164" fill="none" stroke="url(#navTeal)" stroke-width="10" stroke-linecap="round" />
+            <circle cx="192" cy="330" r="36" fill="#e6f1fb" />
+            <path d="M 178 315 L 192 332 L 206 315 M 192 332 V 351 M 178 334 H 206 M 178 344 H 206" stroke="#14457a" stroke-width="8" stroke-linecap="round" fill="none" />
+            <path d="M 314 344 L 326 356 L 350 329" fill="none" stroke="url(#navTeal)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </span>
+        <span class="brand-org-bar">
+          <span class="brand-org-main">
+            <span class="brand-org-school">黔东南理工职业学院</span><span class="brand-org-dot" aria-hidden="true"> · </span><span class="brand-org-dept">教育技术与信息中心</span>
+          </span>
+          <span class="pill-sep" aria-hidden="true">·</span>
+          <span class="pill-offline">纯本机离线 · 开源免费</span>
+        </span>
+      </a>
+
+      <nav class="header-nav" aria-label="页面导航">
+        <a href="#download">下载软件</a>
+        <a href="#showcase">演示与指南</a>
+        <a href="#unblock" class="nav-highlight">首次放行</a>
+        <a href="#faq">常见问题</a>
+        <a href="#feedback">反馈建议</a>
+      </nav>
+
+      <div class="header-actions">
+        <a
+          href="https://github.com/platxuanpu/TripExpense-Assistant"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="header-gh-link"
+          title="查看 GitHub 开源源码"
+        >GitHub ↗</a>
+        <button type="button" class="btn-ghost-sm" id="copyDesktopLinkBtn" title="复制本页链接分享给同事">
+          🔗 分享给同事
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 手机端/微信群打开智能提示条（仅移动端显示） -->
+  <div class="mobile-handoff-banner" id="mobileHandoffBanner" hidden>
+    <div class="container handoff-inner">
+      <div class="handoff-copy">
+        <strong>📱 手机看介绍，电脑装软件</strong>
+        <span>复制下方网址发给「文件传输助手」，或在办公电脑浏览器直接输入：</span>
+        <code class="handoff-url" id="handoffUrlDisplay"></code>
+      </div>
+      <button type="button" class="btn-handoff" id="handoffCopyBtn">复制发电脑</button>
+    </div>
+  </div>
+
+  <main>
+    <!-- ==================== 板块一：极简首屏 + 智能焦点双端下载台 ==================== -->
+    <section class="hero-section" id="download">
+      <div class="container">
+        <div class="hero-header reveal">
+          <h1 class="hero-title">
+            <span class="hero-title-inner">
+              出差报销助手
+              <svg class="brush-underline" viewBox="0 0 360 18" preserveAspectRatio="none" aria-hidden="true">
+                <path class="brush-path" d="M4 12 C 98 4, 244 3, 356 10" fill="none" stroke="#b83b28" stroke-width="6.5" stroke-linecap="round" />
+              </svg>
+            </span>
+          </h1>
+
+          <p class="hero-lead">
+            把杂乱的发票、12306 压缩包、出差通知<strong>一把拖进来</strong>，<strong>3 分钟</strong>核对完毕，
+            一键出齐可直接打印交财务的 <strong>5 套标准报销单据</strong>。
+          </p>
+        </div>
+
+        <!-- 智能焦点下载舱（默认只展示当前电脑系统的 2 个精简包，零干扰、1 秒选对） -->
+        <div class="dl-capsule reveal" id="downloadDock">
+          <!-- 顶栏：丝滑滑动系统开关 + 实时版本同步状态 -->
+          <div class="dl-capsule-bar" id="syncStatusBar">
+            <div class="seg-control" id="osSegControl" role="tablist" aria-label="切换电脑系统">
+              <span class="seg-thumb" aria-hidden="true"></span>
+              <button type="button" class="seg-btn is-active" role="tab" aria-selected="true" data-os-filter="windows">
+                🪟 Windows 电脑
+              </button>
+              <button type="button" class="seg-btn" role="tab" aria-selected="false" data-os-filter="macos">
+                🍎 macOS 苹果电脑
+              </button>
+            </div>
+
+            <div class="dl-status-cluster">
+              <span class="sync-indicator" id="syncIndicator"></span>
+              <strong class="dl-ver-num" id="latestVersionDisplay">v2.5.0</strong>
+              <span class="sync-source-tag" id="syncSourceBadge">校内高速就绪</span>
+              <span class="dl-sync-time" id="syncTimeDisplay">服务端定时自动同步</span>
+              <button type="button" class="btn-icon-refresh" id="refreshReleasesBtn" title="核对校内镜像最新同步状态">
+                ↻ 核对
+              </button>
+            </div>
+          </div>
+
+          <!-- 中栏：仅 2 张高质感大卡片（主推 + 备选，视野极度清爽） -->
+          <div class="dl-cards-stage" id="latestDownloadsGrid">
+            <div class="download-skeleton">正在加载最新版双通道下载地址…</div>
+          </div>
+
+          <!-- 底栏：一句话选包提示 + 首次放行直达 + 校验表/迁移/日志轻入口 -->
+          <div class="dl-capsule-foot">
+            <div class="dl-foot-left">
+              <span class="dl-os-tip" id="osDynamicTip">
+                💡 个人办公电脑首选左侧<strong>标准安装版</strong>（自动建桌面图标） · 仅支持 <strong>Win10 / Win11（64位，不支持 Win7）</strong>
+              </span>
+              <a href="#unblock" class="dl-unblock-pill">
+                🛡️ 首次打开被系统拦截？点此看放行图解 →
+              </a>
+            </div>
+            <div class="dl-foot-right">
+              <span class="dl-checksum-inline" id="checksumBar" hidden></span>
+              <button type="button" class="foot-text-trigger" data-dock-drawer="upgrade" aria-expanded="false">
+                老用户迁移 ▾
+              </button>
+              <button type="button" class="foot-text-trigger" data-dock-drawer="notes" aria-expanded="false">
+                当前版本与最新更新 ▾
+              </button>
+            </div>
+          </div>
+
+          <!-- 按需展开的轻抽屉 -->
+          <div class="dl-dock-drawer" id="dockDrawerUpgrade" hidden>
+            <strong>📦 老用户升级安心提示（v2.4.0 及更早版本）：</strong>
+            新版启动时会自动把旧版历史报销单、原票附件与防重报指纹<strong>增量无损迁移</strong>至新目录（绝不删除旧数据）。确认历史记录完整后，删掉桌面旧图标并重新点一次「记住常用信息」即可。
+          </div>
+          <div class="dl-dock-drawer" id="dockDrawerNotes" hidden>
+            <div class="release-notes-body" id="latestReleaseNotes"></div>
+          </div>
+        </div>
+
+        <!-- 首屏底部 4 枚超简明价值微胶囊（单行精准对齐，绝不折行） -->
+        <div class="capability-strip reveal">
+          <div class="cap-item"><span class="cap-dot c-red"></span><span class="cap-text">内置 <strong>46 号文</strong> 96 城标准</span></div>
+          <div class="cap-item"><span class="cap-dot c-green"></span><span class="cap-text">PDF / OFD / 12306 一把拖</span></div>
+          <div class="cap-item"><span class="cap-dot c-navy"></span><span class="cap-text">事前审批 · 带学生自动分流</span></div>
+          <div class="cap-item"><span class="cap-dot c-amber"></span><span class="cap-text">退单 10 秒改 · 公用无痕</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 板块二：三合一宽屏大展台（视频 · 一页纸海报 · 实机界面） ==================== -->
+    <section class="section section-showcase" id="showcase">
+      <div class="container">
+        <div class="showcase-stage reveal">
+          <div class="showcase-toolbar">
+            <div class="seg-control seg-media" id="mediaSegControl" role="tablist" aria-label="切换查看演示视频、一页纸海报或软件实机界面">
+              <span class="seg-thumb" aria-hidden="true"></span>
+              <button type="button" class="seg-btn is-active" role="tab" aria-selected="true" data-media-tab="video">
+                🎬 23 秒演示视频
+              </button>
+              <button type="button" class="seg-btn" role="tab" aria-selected="false" data-media-tab="poster">
+                📄 一页纸上手海报
+              </button>
+              <button type="button" class="seg-btn" role="tab" aria-selected="false" data-media-tab="screenshot">
+                🖥️ 软件实机界面
+              </button>
+            </div>
+            <span class="showcase-hint" id="showcaseHint">1080P 高清演示 · 校内高速秒播</span>
+          </div>
+
+          <div class="showcase-viewport">
+            <!-- 面板 1：23 秒快速上手视频（同源 H.264 MP4） -->
+            <div class="media-panel is-active" data-media-panel="video">
+              <div class="video-frame" id="videoFrame">
+                <video
+                  id="guideVideo"
+                  controls
+                  playsinline
+                  webkit-playsinline
+                  preload="metadata"
+                  poster="./media/video-cover.jpg"
+                >
+                  <source src="./media/guide.mp4" type="video/mp4" />
+                </video>
+                <button type="button" class="video-play-overlay" id="videoPlayOverlay" aria-label="播放 23 秒快速上手演示视频">
+                  <span class="play-circle-lg">
+                    <svg viewBox="0 0 24 24" width="32" height="32" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                  </span>
+                  <span class="play-caption">点击观看 23 秒三步上手演示</span>
+                  <span class="play-meta">1080P 高清演示 · 校内高速直播</span>
+                </button>
+              </div>
+              <div class="stage-caption-bar">
+                <span id="videoTipText">23 秒速览“填信息 → 整夹拖入 → 一键出齐 5 套单据”完整流程，电脑与手机微信均可流畅播放。</span>
+                <div class="stage-caption-actions">
+                  <a
+                    href="./media/guide.mp4"
+                    download="出差报销助手-23秒快速上手演示.mp4"
+                    class="mini-pill-link"
+                  >下载高清演示视频 ↗</a>
+                  <button type="button" class="mini-pill-link" id="openPosterFromVideoBtn">全屏看一页纸海报</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 面板 2：一页纸高清海报（同源高清版） -->
+            <div class="media-panel" data-media-panel="poster" hidden>
+              <button
+                type="button"
+                class="poster-wide-trigger"
+                id="posterLightboxTrigger"
+                data-lightbox-src="./media/poster.png"
+                data-lightbox-title="出差报销助手 · 一页看懂三步上手高清海报"
+              >
+                <img
+                  id="posterImg"
+                  src="./media/poster.png"
+                  alt="出差报销助手一页看懂使用指南海报"
+                  loading="lazy"
+                />
+                <span class="zoom-badge">🔍 点击全屏放大 · 手机长按可存图转发同事</span>
+              </button>
+              <div class="stage-caption-bar">
+                <span>一页看全三步上手流程、五套标准单据清单与 46 号文核心口径（长按可存图转发教研室群）。</span>
+                <div class="stage-caption-actions">
+                  <a
+                    href="./media/poster.png"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="mini-pill-link"
+                  >打开高清原图 ↗</a>
+                </div>
+              </div>
+            </div>
+
+            <!-- 面板 3：软件实机工作台截图（同源高清版） -->
+            <div class="media-panel" data-media-panel="screenshot" hidden>
+              <button
+                type="button"
+                class="zoomable-frame"
+                id="screenshotLightboxTrigger"
+                data-lightbox-src="./media/screenshot.png"
+                data-lightbox-title="出差报销助手 · 实机工作台界面"
+              >
+                <img
+                  id="screenshotImg"
+                  src="./media/screenshot.png"
+                  alt="出差报销助手实机工作台界面截图"
+                  loading="lazy"
+                />
+                <span class="zoom-badge">🔍 点击全屏放大查看细节</span>
+              </button>
+              <div class="stage-caption-bar">
+                <span>左栏填核心信息 · 中栏整夹拖入票据并对照原图 · 右栏 5 套标准单据实时预览打印。</span>
+                <div class="stage-caption-actions">
+                  <a
+                    href="./media/screenshot.png"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="mini-pill-link"
+                  >打开高清原图 ↗</a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 板块三：重点！Windows & macOS 首次打开图形界面放行步骤 ==================== -->
+    <section class="section section-unblock" id="unblock">
+      <div class="container">
+        <div class="section-head-centered reveal">
+          <span class="section-eyebrow eyebrow-seal">首次安装必看 · 图形界面放行</span>
+          <h2 class="section-title">首次打开被系统拦住了？30 秒点两下就放行</h2>
+          <p class="section-sub">
+            <strong>不是病毒，也不是文件损坏。</strong>开源免费工具未购买商业付费代码签名，系统首次运行会例行拦截；照下图点 <strong>1 次</strong>放行，以后永久直接秒开。
+          </p>
+        </div>
+
+        <!-- 丝滑滑动双系统放行切换（与顶部下载区自动联动） -->
+        <div class="unblock-switch-wrap reveal">
+          <div class="seg-control seg-unblock" id="unblockSegControl" role="tablist" aria-label="选择系统查看放行步骤">
+            <span class="seg-thumb" aria-hidden="true"></span>
+            <button type="button" class="seg-btn is-active" role="tab" aria-selected="true" data-unblock-tab="windows">
+              🪟 Windows 电脑（点 2 下）
+            </button>
+            <button type="button" class="seg-btn" role="tab" aria-selected="false" data-unblock-tab="macos">
+              🍎 macOS 苹果电脑（图形 3 步 · 含 M1~M5）
+            </button>
+          </div>
+        </div>
+
+        <!-- ========== Windows 放行面板 ========== -->
+        <div class="unblock-panel is-active" data-unblock-panel="windows">
+          <div class="unblock-steps-grid win-two-col">
+            <!-- Win 第 1 步（支持真实点击体验） -->
+            <article class="unblock-step-card">
+              <div class="unblock-step-head">
+                <div class="step-head-row">
+                  <div class="step-head-badges">
+                    <span class="step-pill-red">第 1 步</span>
+                    <span class="sim-badge-interactive">👆 可亲手点击演练</span>
+                  </div>
+                  <button type="button" class="btn-sim-reset-inline" id="resetWinSimBtn">重置演示</button>
+                </div>
+                <h3>弹出蓝窗后，点左上角「更多信息」</h3>
+              </div>
+              <p class="unblock-step-desc">
+                双击 <code data-win-setup-name="1">QDNPC-TripExpense-2.5.0-win-setup.exe</code> 弹出蓝色拦截窗时，<strong>别点「不运行」</strong>，点偏左那行带下划线的 <strong>「更多信息」</strong>（可直接在下方蓝窗点一下试试）。
+              </p>
+
+              <div class="win-mock-window" id="winInteractiveMock">
+                <div class="win-mock-titlebar">
+                  <span>Microsoft Defender SmartScreen</span>
+                  <span aria-hidden="true">✕</span>
+                </div>
+                <div class="win-mock-body">
+                  <div class="win-mock-h1">Windows 已保护你的电脑</div>
+                  <p class="win-mock-p">
+                    Microsoft Defender SmartScreen 阻止了无法识别的应用启动。运行此应用可能会导致你的电脑存在风险。
+                  </p>
+                  <button type="button" class="win-more-info-btn pulse-target-red" id="winMoreInfoTrigger">
+                    更多信息
+                    <span class="callout-tag tag-top">① 点这里</span>
+                  </button>
+                  <div class="win-expanded-details" id="winExpandedDetails" hidden>
+                    <div><strong>应用:</strong> <span data-win-setup-name="1">QDNPC-TripExpense-2.5.0-win-setup.exe</span></div>
+                    <div><strong>发布者:</strong> 未知发布者</div>
+                  </div>
+                </div>
+                <div class="win-mock-footer">
+                  <button type="button" class="win-btn-run pulse-target-green" id="winRunAnywayBtn" hidden>
+                    仍要运行
+                    <span class="callout-tag tag-bottom">② 再点这里放行</span>
+                  </button>
+                  <button type="button" class="win-btn-dont" disabled>不运行</button>
+                </div>
+              </div>
+              <div class="sim-feedback-note" id="winSimFeedback">
+                👆 试试点击上面蓝窗里的「更多信息」体验真实展开效果
+              </div>
+            </article>
+
+            <!-- Win 第 2 步：展开后位置对照 + 杀软信任指南 + 系统要求 -->
+            <article class="unblock-step-card">
+              <div class="unblock-step-head">
+                <span class="step-pill-green">第 2 步</span>
+                <h3>点「仍要运行」立即启动，附安全软件放行</h3>
+              </div>
+              <p class="unblock-step-desc">
+                点完「更多信息」后，右下角会出现 <strong>「仍要运行」</strong> 按钮。点击即可正常安装，桌面上会自动生成 <strong>「出差报销助手 (QDNPC)」</strong> 图标，以后双击直接秒开。
+              </p>
+
+              <div class="win-after-card">
+                <div class="win-after-meta">
+                  <div><strong>应用：</strong><code data-win-setup-name="1">QDNPC-TripExpense-2.5.0-win-setup.exe</code></div>
+                  <div><strong>发布者：</strong>未知发布者（开源免费未购商业签名）</div>
+                </div>
+                <div class="win-after-actions">
+                  <span class="win-btn-run is-static-highlight">
+                    仍要运行
+                    <span class="callout-tag tag-bottom">② 点这里放行</span>
+                  </span>
+                  <span class="win-btn-dont">不运行</span>
+                </div>
+              </div>
+
+              <div class="av-tips-box">
+                <div class="av-tips-title">🛡️ 360 / 火绒 / 腾讯电脑管家若拦截怎么办？</div>
+                <ul class="av-tips-list">
+                  <li><strong>360 安全卫士 / 电脑管家：</strong>在弹窗点 <strong>「更多操作 → 信任此文件 / 允许运行」</strong>（可先在下载栏核对 <code>SHA-256</code> 校验值）。</li>
+                  <li><strong>火绒安全：</strong>若误报隔离，在「隔离区」找到该文件点 <strong>「恢复并加入信任区」</strong>。</li>
+                  <li><strong>系统版本要求：</strong>仅支持 <strong>Windows 10 / Windows 11（64位，不支持 Win7）</strong>；机房或无管理员权限电脑，可选下载区第 2 个「绿色免安装版」。</li>
+                </ul>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <!-- ========== macOS 放行面板 ========== -->
+        <div class="unblock-panel" data-unblock-panel="macos" hidden>
+          <div class="mac-prestep-bar">
+            <div class="mac-prestep-text">
+              <span class="step-pill-navy">先做这一步</span>
+              <span>双击 <code>.dmg</code> 后，先将应用图标<strong>拖入「应用程序（Applications）」</strong>再打开（支持 <strong>macOS 11+</strong>），不要直接在磁盘安装包里运行。</span>
+            </div>
+            <div class="mac-dmg-mini" aria-hidden="true">
+              <div class="dmg-app-icon">🧾</div>
+              <div class="dmg-arrow">➜</div>
+              <div class="dmg-folder-icon">📁<span>Applications</span></div>
+            </div>
+          </div>
+
+          <div class="unblock-steps-grid mac-three-col">
+            <!-- Mac 第 1 步 -->
+            <article class="unblock-step-card">
+              <div class="unblock-step-head">
+                <span class="step-pill-red">第 1 步</span>
+                <h3>点「完成」，千万别点移到废纸篓</h3>
+              </div>
+              <p class="unblock-step-desc">
+                首次打开提示“无法验证开发者”或“已损坏”时，<strong>千万别点「移到废纸篓」</strong>，点下方 <strong>「完成」</strong>（老系统为「好」）关闭弹窗。
+              </p>
+
+              <div class="mac-dialog-mock">
+                <div class="mac-dialog-icon">🧾<span class="mac-warn-badge">!</span></div>
+                <div class="mac-dialog-title">未打开“QDNPC-TripExpense”</div>
+                <div class="mac-dialog-desc">
+                  Apple 无法验证“QDNPC-TripExpense”是否包含可能危害 Mac 的恶意软件。
+                </div>
+                <div class="mac-dialog-btns">
+                  <div class="mac-btn-trash">
+                    <span>移到废纸篓</span>
+                    <span class="bad-mark">❌ 别点</span>
+                  </div>
+                  <div class="mac-btn-done pulse-target-green">
+                    <span>完成</span>
+                    <span class="good-mark">✅ 点这里</span>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <!-- Mac 第 2 步 -->
+            <article class="unblock-step-card">
+              <div class="unblock-step-head">
+                <span class="step-pill-navy">第 2 步</span>
+                <h3>系统设置 → 隐私与安全性 → 仍要打开</h3>
+              </div>
+              <p class="unblock-step-desc">
+                点左上角 <strong> → 系统设置 → 隐私与安全性</strong>，右侧<strong>滚到最底部「安全性」</strong>，点击 <strong>「仍要打开」</strong>。
+              </p>
+
+              <div class="mac-settings-mock">
+                <div class="mac-win-dots" aria-hidden="true">
+                  <span class="dot-r"></span><span class="dot-y"></span><span class="dot-g"></span>
+                  <span class="mac-win-title">系统设置 · 隐私与安全性</span>
+                </div>
+                <div class="mac-settings-body">
+                  <div class="mac-sidebar">
+                    <div class="mac-side-item">通用</div>
+                    <div class="mac-side-item">外观</div>
+                    <div class="mac-side-item is-selected">✋ 隐私与安全性</div>
+                    <div class="mac-side-item">程序坞</div>
+                  </div>
+                  <div class="mac-settings-main">
+                    <div class="mac-sec-label">安全性（页面最底部）</div>
+                    <div class="mac-allow-box">
+                      <div class="mac-allow-text">已阻止使用“QDNPC-TripExpense”，来自身份不明的开发者。</div>
+                      <span class="mac-open-anyway-btn pulse-target-green">
+                        仍要打开
+                        <span class="callout-tag tag-top-right">② 点这里</span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <!-- Mac 第 3 步 -->
+            <article class="unblock-step-card">
+              <div class="unblock-step-head">
+                <span class="step-pill-green">第 3 步</span>
+                <h3>再次确认「仍要打开」并验证指纹</h3>
+              </div>
+              <p class="unblock-step-desc">
+                在确认弹窗里点击 <strong>「仍要打开」</strong>，按一下 Touch ID 指纹或输入开机密码即刻启动，<strong>以后双击永久秒开</strong>。
+              </p>
+
+              <div class="mac-dialog-mock">
+                <div class="mac-dialog-icon">🧾<span class="mac-ok-badge">✓</span></div>
+                <div class="mac-dialog-title">仍要打开“QDNPC-TripExpense”？</div>
+                <div class="mac-dialog-desc">
+                  仅需验证一次指纹或开机密码即可永久信任此开源应用。
+                </div>
+                <div class="mac-dialog-btns-row">
+                  <span class="mac-btn-cancel-sm">取消</span>
+                  <span class="mac-btn-confirm-open pulse-target-green">
+                    仍要打开
+                    <span class="good-mark">③ 完成</span>
+                  </span>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <details class="mac-cli-box">
+            <summary>💻 进阶快捷方式：一行终端命令秒级放行（点击展开）</summary>
+            <div class="mac-cli-content">
+              <div class="cli-code-row">
+                <code id="macXattrCmd">xattr -cr /Applications/QDNPC-TripExpense.app</code>
+                <button type="button" class="btn-copy-code" id="copyMacCmdBtn">复制命令</button>
+              </div>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 板块四：教职工常见疑问速查（5 问 5 答） ==================== -->
+    <section class="section section-faq" id="faq">
+      <div class="container">
+        <div class="section-head-centered reveal">
+          <span class="section-eyebrow">用前 1 分钟解惑 · 高频答疑</span>
+          <h2 class="section-title">教职工常见疑问速查</h2>
+          <p class="section-sub">关于打印交单、发票隐私、电脑系统与老版本升级，这里一次说清楚。</p>
+        </div>
+
+        <div class="faq-grid reveal">
+          <details class="faq-item" open>
+            <summary class="faq-q">
+              <span class="faq-num">01</span>
+              <span>生成的 5 套单据都要打印交财务吗？</span>
+            </summary>
+            <div class="faq-a">
+              不用全交，软件已清晰区分：<strong>必交财务 3 件</strong>（《出差审批单》《旅差费报销明细表》《原始单据粘贴单》）；<strong>选交备查 1 件</strong>（《差旅费报销清单》，逐笔写明核算依据）；<strong>省纸贴票辅助 1 件</strong>（《电子发票拼版》，2200px 高清可扫码 2 合 1 排版裁切贴票）。批量导出还会同步生成按明细顺序规范命名的电子留档 <code>原票归档/</code> 文件夹。
+            </div>
+          </details>
+
+          <details class="faq-item" open>
+            <summary class="faq-q">
+              <span class="faq-num">02</span>
+              <span>我的发票、身份证和行程会不会上传泄密？</span>
+            </summary>
+            <div class="faq-a">
+              <strong>绝不会。</strong>软件 <strong>100% 纯本机离线计算</strong>，拔掉网线也能完整运行，绝不向任何服务器或云端大模型上传发票原件与个人信息。如在机房或办公室公用电脑临时使用，导完单据后在软件右上角「历史记录」里点 <strong>「清空全部本机记录」</strong> 即可一键无痕。
+            </div>
+          </details>
+
+          <details class="faq-item" open>
+            <summary class="faq-q">
+              <span class="faq-num">03</span>
+              <span>办公室老电脑（Win7）或手机、iPad 能直接安装吗？</span>
+            </summary>
+            <div class="faq-a">
+              本软件为电脑桌面工具，仅支持 <strong>Windows 10 / Windows 11（64位，不支持 Win7）</strong> 与 <strong>macOS 11+</strong>。手机或 iPad 无法直接安装运行，在微信群打开本页时请点击 <strong>「复制发给电脑」</strong>，发给「文件传输助手」后在办公电脑打开下载即可。
+            </div>
+          </details>
+
+          <details class="faq-item" open>
+            <summary class="faq-q">
+              <span class="faq-num">04</span>
+              <span>以前装过旧版《黔东南理工差旅报销助手》，升级后历史记录还在吗？</span>
+            </summary>
+            <div class="faq-a">
+              <strong>全部都在。</strong>直接安装新版启动即可，程序会自动将旧版的历史报销单、原票附件与跨单防重报指纹<strong>增量无损迁移</strong>至新目录（绝不删改旧数据）。确认历史记录完整后，放心删掉桌面旧图标，并在左栏重新点一次 <strong>「记住常用信息」</strong> 即可。
+            </div>
+          </details>
+
+          <details class="faq-item faq-item-wide" open>
+            <summary class="faq-q">
+              <span class="faq-num">05</span>
+              <span>遇到特殊票据没认准或打不开找谁支持？</span>
+            </summary>
+            <div class="faq-a">
+              <span id="faqSupportText">教育技术与信息中心技术支持（也可直接在下方花 30 秒提交问题反馈，我们高频迭代更新）</span>。
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 板块五：30 秒真实使用反馈 ==================== -->
+    <section class="section section-feedback" id="feedback">
+      <div class="container">
+        <div class="feedback-shell reveal">
+          <div class="feedback-shell-head">
+            <div class="feedback-head-copy">
+              <span class="section-eyebrow">全校公测 · 真实体验征集</span>
+              <h2 class="section-title">用得顺手吗？花 30 秒留句大实话</h2>
+              <p class="section-sub">哪张发票没认准、表格哪里不合适、还想要什么功能，直接告诉信息中心，我们高频迭代。</p>
+            </div>
+            <div class="feedback-mini-stats">
+              <div class="mini-stat"><strong id="statTotalFeedback">--</strong><span>已收反馈</span></div>
+              <div class="mini-stat-sep" aria-hidden="true"></div>
+              <div class="mini-stat"><strong id="statRecentFeedback">--</strong><span>近 7 天</span></div>
+            </div>
+          </div>
+
+          <form id="feedbackForm" class="feedback-form-clean" novalidate>
+            <div class="sentiment-grid" id="sentimentGrid" role="radiogroup" aria-label="整体使用感受">
+              <label class="sentiment-option">
+                <input type="radio" name="sentiment" value="love" />
+                <span><em>👍</em><strong>很好用</strong></span>
+              </label>
+              <label class="sentiment-option">
+                <input type="radio" name="sentiment" value="okay" />
+                <span><em>🤔</em><strong>基本能用</strong></span>
+              </label>
+              <label class="sentiment-option">
+                <input type="radio" name="sentiment" value="bug" />
+                <span><em>🐛</em><strong>遇到问题</strong></span>
+              </label>
+              <label class="sentiment-option">
+                <input type="radio" name="sentiment" value="idea" />
+                <span><em>💡</em><strong>提个建议</strong></span>
+              </label>
+            </div>
+
+            <div class="tag-chips" id="feedbackTagChips">
+              <button type="button" class="tag-chip" data-tag="3分钟出单很省事">3分钟出单很省事</button>
+              <button type="button" class="tag-chip" data-tag="发票识别有误差">发票识别有误差</button>
+              <button type="button" class="tag-chip" data-tag="首次打开被系统拦截">首次打开被系统拦截</button>
+              <button type="button" class="tag-chip" data-tag="住宿标准/补助核算疑问">住宿标准/补助疑问</button>
+              <button type="button" class="tag-chip" data-tag="打印或表格排版问题">打印排版问题</button>
+              <button type="button" class="tag-chip" data-tag="希望支持更多票种或场景">想加新功能</button>
+            </div>
+
+            <textarea
+              id="fbComment"
+              name="comment"
+              rows="3"
+              maxlength="1200"
+              placeholder="选填或直说：例如用 Windows 标准安装版拖入 12306 压缩包很顺手，某酒店发票没识别出入住晚数…"
+            ></textarea>
+
+            <div class="form-row-3">
+              <select id="fbOs" name="os" aria-label="使用电脑系统">
+                <option value="Windows 11 / 10">Windows 电脑</option>
+                <option value="macOS (Apple 芯片)">Mac (M1~M5)</option>
+                <option value="macOS (Intel)">Mac (Intel)</option>
+                <option value="尚未安装/先看教程">还没装，先看教程</option>
+              </select>
+              <input id="fbDept" name="department" type="text" maxlength="60" placeholder="部门 / 系部（选填）" />
+              <input id="fbContact" name="contact" type="text" maxlength="60" placeholder="微信 / 电话（选填，方便回访）" />
+            </div>
+
+            <div class="form-submit-row">
+              <div class="submit-left">
+                <button type="submit" class="btn-submit-feedback" id="submitFeedbackBtn">提交真实反馈</button>
+                <span class="privacy-micro">免登录 · 请勿填写身份证号、银行卡号、真实发票号码或涉密信息</span>
+              </div>
+              <div class="submit-right">
+                <a
+                  href="https://github.com/platxuanpu/TripExpense-Assistant/issues/new"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="mini-pill-link"
+                >GitHub Issue ↗</a>
+                <button type="button" class="mini-pill-link" id="copyShareTextBtn">📣 复制群推广文案</button>
+              </div>
+            </div>
+          </form>
+
+          <div class="feedback-result-box" id="feedbackResultBox" hidden></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== 极简页脚与免责声明 ==================== -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="disclaimer-bar" role="note" aria-label="免责声明">
+        <strong>免责声明：</strong>本工具为校内公益开源辅助软件（MIT 协议），仅提供票据识别、费用核算参考与单据排版。因票据识别可能存在误差或财务政策动态调整，<strong>交单前请务必核对原票信息，最终报销口径与金额以学院财务处审核为准</strong>；软件纯本机离线运行，请自行妥善保管原始票据与本地数据。
+      </div>
+      <div class="footer-inner">
+        <div class="footer-brand">
+          <strong>TripExpense Assistant（出差报销助手 · <code>QDNPC-TripExpense</code>）</strong>
+          <span>黔东南理工职业学院 · 教育技术与信息中心 · MIT 开源</span>
+        </div>
+        <div class="footer-links">
+          <a href="https://github.com/platxuanpu/TripExpense-Assistant" target="_blank" rel="noopener noreferrer">GitHub 源码</a>
+          <a href="https://github.com/platxuanpu/TripExpense-Assistant/releases" target="_blank" rel="noopener noreferrer">全部 Release</a>
+          <a href="#unblock">首次放行步骤</a>
+          <a href="#faq">常见问题</a>
+          <button type="button" class="footer-text-btn" id="footerCopyShareBtn">复制群推广文案</button>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- 手机端底部悬浮快捷栏（主按钮明确引导发给电脑，避免手机误下 80MB 安装包） -->
+  <div class="mobile-sticky-dock" id="mobileStickyDock" aria-label="快捷操作">
+    <button type="button" class="dock-btn dock-primary" id="dockCopyLinkBtn">📱 复制发给电脑</button>
+    <a href="#showcase" class="dock-btn">🎬 看23秒演示</a>
+    <a href="#unblock" class="dock-btn">🛡️ 放行图解</a>
+  </div>
+
+  <!-- 手机端误点电脑安装包防呆提示弹窗 -->
+  <div class="mobile-dl-modal" id="mobileDlModal" role="dialog" aria-modal="true" aria-labelledby="mobileDlModalTitle" hidden>
+    <div class="mobile-dl-backdrop" id="mobileDlBackdrop"></div>
+    <div class="mobile-dl-card">
+      <div class="mobile-dl-badge">💻 电脑桌面客户端提示</div>
+      <h3 class="mobile-dl-title" id="mobileDlModalTitle">检测到您正在使用手机浏览</h3>
+      <p class="mobile-dl-desc" id="mobileDlModalDesc">
+        该文件为电脑端安装包，手机无法直接运行安装。建议一键复制本页网址发到微信「文件传输助手」，在办公电脑打开高速下载，省流量又省事。
+      </p>
+      <div class="mobile-dl-actions">
+        <button type="button" class="btn-mobile-dl-copy" id="mobileDlCopyBtn">📋 复制链接发电脑下载（推荐）</button>
+        <button type="button" class="btn-mobile-dl-proceed" id="mobileDlProceedBtn">仍用手机流量直接下载</button>
+        <button type="button" class="btn-mobile-dl-cancel" id="mobileDlCancelBtn">先不下载，继续浏览</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 全屏高清灯箱 -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="图片全屏预览" hidden>
+    <div class="lightbox-backdrop" id="lightboxBackdrop"></div>
+    <div class="lightbox-content">
+      <div class="lightbox-bar">
+        <span class="lightbox-title" id="lightboxTitle">图片预览</span>
+        <div class="lightbox-bar-actions">
+          <a id="lightboxOriginLink" href="#" target="_blank" rel="noopener noreferrer" class="lightbox-link-btn">打开原图 ↗</a>
+          <button type="button" class="lightbox-close-btn" id="lightboxCloseBtn" aria-label="关闭预览">✕ 关闭</button>
+        </div>
+      </div>
+      <div class="lightbox-img-wrap">
+        <img id="lightboxImg" src="" alt="全屏预览图片" />
+      </div>
+    </div>
+  </div>
+
+  <!-- 全局轻提示 Toast -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script src="./config.js?v=7"></script>
+  <script src="./app.js?v=7"></script>
+</body>
+</html>

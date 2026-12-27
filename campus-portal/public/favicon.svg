@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="navBg" x1="64" y1="40" x2="448" y2="472" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1e64a8" />
+      <stop offset="55%" stop-color="#14457a" />
+      <stop offset="100%" stop-color="#0c2b4f" />
+    </linearGradient>
+    <linearGradient id="navTeal" x1="160" y1="150" x2="360" y2="250" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0ea5a0" />
+      <stop offset="100%" stop-color="#147864" />
+    </linearGradient>
+  </defs>
+  <rect x="36" y="36" width="440" height="440" rx="102" fill="url(#navBg)" />
+  <path
+    d="M 156 108 H 356 A 28 28 0 0 1 384 136 V 240 A 20 20 0 0 0 384 280 V 376 A 28 28 0 0 1 356 404 H 156 A 28 28 0 0 1 128 376 V 280 A 20 20 0 0 0 128 240 V 136 A 28 28 0 0 1 156 108 Z"
+    fill="#ffffff"
+  />
+  <line x1="158" y1="260" x2="354" y2="260" stroke="#c3d4e6" stroke-width="6" stroke-dasharray="12 12" />
+  <path d="M 168 214 Q 232 152 316 164" fill="none" stroke="url(#navTeal)" stroke-width="10" stroke-linecap="round" />
+  <circle cx="192" cy="330" r="36" fill="#e6f1fb" />
+  <path d="M 178 315 L 192 332 L 206 315 M 192 332 V 351 M 178 334 H 206 M 178 344 H 206" stroke="#14457a" stroke-width="8" stroke-linecap="round" fill="none" />
+  <path d="M 314 344 L 326 356 L 350 329" fill="none" stroke="url(#navTeal)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

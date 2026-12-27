@@ -24,5 +24,11 @@ records/draft_files/
 *.doc
 *.xlsx
 
-# 校内独立部署推广站（含本地镜像安装包、.env 与教职工反馈数据，不推入 GitHub 主仓库）
-/campus-portal/
+# 校内推广站运行态与敏感数据（源码与静态媒体纳入 Git 供 Release 流水线自动打包，严禁提交私钥/反馈/安装包缓存）
+campus-portal/.env
+campus-portal/.env.*
+!campus-portal/.env.example
+campus-portal/data/
+campus-portal/public/downloads/
+campus-portal/public/releases.json
+campus-portal/node_modules/

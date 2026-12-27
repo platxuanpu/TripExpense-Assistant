@@ -1,0 +1,10 @@
+# 校内同步运行时产物（禁止提交到代码仓库）
+.env
+.env.*
+!.env.example
+data/
+public/downloads/
+public/releases.json
+node_modules/
+*.log
+*.tmp
