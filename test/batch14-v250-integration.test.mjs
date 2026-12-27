@@ -211,9 +211,9 @@ test('batch14.architectureAndWiring: 双模 UI、主进程物理隔离、帮助�
   const appJs = fs.readFileSync(path.join(ROOT, 'src', 'app.js'), 'utf8');
 
   // 1) 版本号与品牌一致
-  assert.equal(pkg.version, '2.5.0');
+  assert.match(pkg.version, /^2\.5\.\d+$/);
   assert.equal(pkg.productName, 'QDNPC-TripExpense');
-  assert.ok(html.includes('id="ver">v2.5.0</span>'), 'index.html 默认版本号应同步为 v2.5.0');
+  assert.ok(html.includes(`id="ver">v${pkg.version}</span>`), `index.html 默认版本号应同步为 v${pkg.version}`);
 
   // 2) 双模 UI 与默认首屏保护
   assert.ok(html.includes('id="btnModeQuick" class="mode-btn on"'), '默认应进入「快速报销出单」');

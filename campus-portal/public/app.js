@@ -18,7 +18,7 @@
     macArch: null, // 'arm64' | 'x64' | null（零隐私本地探测）
     manifest: null,
     campusManifest: null,
-    latestTag: CONFIG.defaultTag || 'v2.5.0',
+    latestTag: CONFIG.defaultTag || 'v2.5.1',
     selectedTags: new Set(),
     apiAvailable: false,
     pendingMobileDownload: null,
@@ -547,7 +547,7 @@
       source: 'github-fallback',
       syncedAt: campusManifest?.syncedAt || new Date().toISOString(),
       syncIntervalMinutes: campusManifest?.syncIntervalMinutes ?? 15,
-      latestTag: releases[0]?.tag || campusManifest?.latestTag || CONFIG.defaultTag || 'v2.5.0',
+      latestTag: releases[0]?.tag || campusManifest?.latestTag || CONFIG.defaultTag || 'v2.5.1',
       releases,
     };
   }

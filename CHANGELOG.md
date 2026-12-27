@@ -2,6 +2,13 @@
 
 本项目遵循 [语义化版本](https://semver.org/) 规范。
 
+## [2.5.1] - 2026-12-27
+
+### 校内发布站并入 Release 流水线与双模视觉更新
+- **校内推广站随 Release 自动构建上架**：`campus-portal/` 正式纳入主仓库并接入 `.github/workflows/release.yml` 发布流水线，新增 `scripts/sync-campus-portal.mjs` 与 `scripts/pack-campus-portal.mjs`，每次推送 `v*` Tag 时自动完成元数据一致性校验、全链路测试并产出 `tripexpense-campus-portal-docker-v*.tar.gz` 及 SHA-256 校验值随 4 端安装包同步上架。
+- **校内站安全与配置全面加固**：服务端按 `.env` 动态输出 `/config.js` 彻底解耦升级覆盖陷阱；移除 URL `?token=` 鉴权仅保留 HTTP Header 鉴权；容器切换非 `root` 用户（`USER node`）；支持 `HOST_BIND=127.0.0.1` 防绕过反代伪造 `X-Forwarded-For`；同步下载失败时严禁清空现有可用旧版并跳过部署包自镜像；`deploy.sh` 强制 `chmod 600 .env`；`deploy/nginx.conf` 补齐 `autoindex off`、隐藏文件/`data/` 拦截及 `/opt/tripexpense-campus-portal/` 路径对齐。
+- **更新双模工作台高清实机截图**：同步刷新 `docs/screenshot.png` 与 `campus-portal/public/media/screenshot.png`，直观呈现「快速报销出单 | 票夹与台账管家」双模切换入口与脱敏三栏工作台预览。
+
 ## [2.5.0] - 2026-12-27
 
 ### 双模工作台：「快速报销出单」+「票夹与台账管家」

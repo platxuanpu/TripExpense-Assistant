@@ -38,9 +38,9 @@
 ---
 
 <div align="center">
-  <img src="docs/screenshot.png" alt="TripExpense Assistant（出差报销助手）v2.5.0 工作台界面" width="100%" />
+  <img src="docs/screenshot.png" alt="TripExpense Assistant（出差报销助手）v2.5.1 工作台界面" width="100%" />
   <br />
-  <sub>▲ <b>v2.5.0 实机工作台界面</b>：双模切换（快速报销出单 / 票夹与台账管家）· 整夹拖入与智能核对 · 5 套单据实时预览、缩放与版式配置</sub>
+  <sub>▲ <b>v2.5.1 实机工作台界面</b>：双模切换（快速报销出单 / 票夹与台账管家）· 整夹拖入与智能核对 · 5 套单据实时预览、缩放与版式配置</sub>
 </div>
 
 ---
@@ -221,7 +221,7 @@
 # 1. 安装依赖（自动同步离线 OCR / PDF CMap 资产到 src/vendor）
 npm install
 
-# 2. 运行全量自动化测试（当前 72/72 全部通过）
+# 2. 运行全量自动化测试（当前 78/78 全部通过）
 npm test
 
 # 3. 启动桌面应用
@@ -260,7 +260,7 @@ TripExpense-Assistant/
 │   ├── guide-video-cover.jpg    上手演示视频封面图
 │   └── 3set.MOV                 23 秒三步上手演示视频（1080P）
 ├── scripts/vendor.js            离线运行时资产（Tesseract / pdf.js / CMap / fflate）同步与校验
-├── test/                        16 组 72 项全链路自动化回归测试（含 1,008 次 46 号文全表矩阵校验）
+├── test/                        17 组 78 项全链路自动化回归测试（含 1,008 次 46 号文全表矩阵校验与校内站打包校验）
 ├── build/                       macOS (.icns) 与 Windows (.ico) 应用图标
 └── .github/workflows/release.yml GitHub Actions 双端自动测试与 Tag 发布工作流
 ```
