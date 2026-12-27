@@ -23,3 +23,6 @@ records/draft_files/
 *.docx
 *.doc
 *.xlsx
+
+# 校内独立部署推广站（含本地镜像安装包、.env 与教职工反馈数据，不推入 GitHub 主仓库）
+/campus-portal/
