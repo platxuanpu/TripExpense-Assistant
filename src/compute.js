@@ -1457,6 +1457,18 @@ export function compute(state) {
     };
   });
 
+  // P2-4：无侵入导出每张住宿票实际核算起始入住日映射（供原票归档命名优先采用，避免无入住日票退回开票日撞日）
+  const lodgingAssignedDates = {};
+  for (const m of lodgingMeta) {
+    const firstDate = m.hasCheckIn
+      ? m.item.checkIn.slice(0, 10)
+      : (m.assignedDates?.find(Boolean) || '');
+    if (firstDate) {
+      if (m.item.id) lodgingAssignedDates[m.item.id] = firstDate;
+      if (m.item.fileId) lodgingAssignedDates[m.item.fileId] = firstDate;
+    }
+  }
+
   return {
     n,
     staffCount,
@@ -1499,6 +1511,7 @@ export function compute(state) {
     lodgingLimit,
     lodgingLimitCents,
     lodgingDetails,
+    lodgingAssignedDates,
     hasUnconfirmedNightsOverLimit,
     isMultiCityLodging,
     nightly,

@@ -238,7 +238,7 @@ test('batch6.p1_ux.batch2: 清单防首空白、46号文别名回显与凯里例
   assert.ok(html.includes('id="resetOverlay"') && html.includes('id="chkKeepProfile"'), '新建须提供默认清空并可选保留姓名的确认弹窗');
   assert.ok(html.includes('id="dateOrderWarn"') && html.includes('id="invoiceCountWarn"'), '须具备日期倒挂与单据张数不一致就地提示');
   assert.ok(html.includes('id="btnOnboardOpen"') && html.includes('3 步完成差旅报销单据'), '空白首屏须提供 3 步小白引导卡');
-  assert.ok(css.includes('#previewSizer') && css.includes('@media (max-width: 1240px)'), 'CSS 须含防双滚动条和窄屏适配');
+  assert.ok(css.includes('#previewSizer') && (css.includes('@media (max-width: 1480px)') || css.includes('@media (max-width: 1240px)')), 'CSS 须含防双滚动条和窄屏适配');
   assert.ok(appJs.includes('touchedRequiredFields') && appJs.includes('focusOverClassInput'), 'JS 须含必填迟到标红与超席别一键聚焦');
   assert.ok(appJs.includes('清空草稿') && appJs.includes('学院本地例外规则'), 'JS 须含草稿恢复清空入口与凯里本地例外提示');
   assert.ok(mainJs.includes('finalExportName') && docPreloadJs.includes("ipcRenderer.invoke('shell:showItem'"), '大窗导出须统一命名并附带打开文件夹 Toast');

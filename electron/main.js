@@ -9,17 +9,29 @@ const APP_NAME = '出差报销助手';
 const APP_TITLE = 'TripExpense Assistant（出差报销助手）';
 const APP_PACKAGE = 'QDNPC-TripExpense';
 const APP_ORG = '教育技术与信息中心';
+const RELEASE_LATEST_URL = 'https://github.com/platxuanpu/TripExpense-Assistant/releases/latest';
+const ALLOWED_EXTERNAL_PREFIXES = ['https://github.com/platxuanpu/TripExpense-Assistant'];
 const PKG_VERSION = require('../package.json').version;
 const SCHEME = 'app';
 const SRC_DIR = path.resolve(path.join(__dirname, '..', 'src'));
 const TEMP_PREFIXES = ['tea-pdf-', 'tea-view-', 'tea-print-', 'tea-doc-'];
 
+let activePolicyMeta = {
+  version: 'QDNPC-2024.46-v2.1',
+  effectiveDate: '2024-09-25',
+  verifiedAt: '2026-12-26',
+  isCustom: false,
+  customSource: '',
+};
+
 app.setName(APP_NAME);
-// 显式固定 userData 目录，消除 Electron 对 productName 与 app.setName() 的初始化时序耦合，永久防止未来目录漂移
-try {
-  app.setPath('userData', path.join(app.getPath('appData'), APP_NAME));
-} catch {
-  // ignore
+// 显式固定 userData 目录（尊重 --user-data-dir 命令行参数，兼顾正式包防漂移与测试/多配置隔离）
+if (!app.commandLine.hasSwitch('user-data-dir')) {
+  try {
+    app.setPath('userData', path.join(app.getPath('appData'), APP_NAME));
+  } catch {
+    // ignore
+  }
 }
 
 let mainWindow = null;
@@ -81,11 +93,68 @@ function migrateLegacyRecordsIfNeeded() {
   }
 }
 
-// ---------- 本地持久化目录（草稿与历史报销记录） ----------
+// ---------- 本地持久化目录（草稿与历史报销记录 / 独立待整理票夹 Inbox / 自定义政策包） ----------
 function getRecordsDir() {
   const dir = path.join(app.getPath('userData'), 'records');
   fs.mkdirSync(dir, { recursive: true });
   return dir;
+}
+
+// 票夹（Inbox）独立物理目录：严格与 records/draft_files/ 物理隔离，防止 gcDraftFiles 误删待整理原件
+function getInboxDir() {
+  const dir = path.join(app.getPath('userData'), 'inbox');
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+function getInboxFilesDir() {
+  const dir = path.join(getInboxDir(), 'files');
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+function getCustomPolicyPath() {
+  return path.join(app.getPath('userData'), 'custom_policy.json');
+}
+
+function resetActivePolicyMeta() {
+  activePolicyMeta = {
+    version: 'QDNPC-2024.46-v2.1',
+    effectiveDate: '2024-09-25',
+    verifiedAt: '2026-12-26',
+    isCustom: false,
+    customSource: '',
+  };
+  return activePolicyMeta;
+}
+
+async function syncPolicyMetaFromDisk() {
+  try {
+    const p = getCustomPolicyPath();
+    if (!fs.existsSync(p)) {
+      resetActivePolicyMeta();
+      return { ok: true, patch: null, fallback: false, error: '', meta: activePolicyMeta };
+    }
+    const parsed = JSON.parse(fs.readFileSync(p, 'utf-8'));
+    const mod = await loadPolicyLoaderMod();
+    const check = mod.validatePolicyPatch(parsed);
+    if (!check?.valid) {
+      resetActivePolicyMeta();
+      const reason = (check?.errors || ['Schema 校验未通过']).slice(0, 3).join('；');
+      return { ok: false, patch: null, fallback: true, error: reason, meta: activePolicyMeta };
+    }
+    activePolicyMeta = {
+      version: parsed?.meta?.version || 'QDNPC-2024.46-v2.1',
+      effectiveDate: parsed?.meta?.effectiveDate || '2024-09-25',
+      verifiedAt: parsed?.meta?.verifiedAt || '2026-12-26',
+      isCustom: true,
+      customSource: parsed?.meta?.sourceDoc || parsed?.meta?.label || '自定义校内政策更新包',
+    };
+    return { ok: true, patch: parsed, fallback: false, error: '', meta: activePolicyMeta };
+  } catch (err) {
+    resetActivePolicyMeta();
+    return { ok: false, patch: null, fallback: true, error: err?.message || '政策文件 JSON 语法损坏', meta: activePolicyMeta };
+  }
 }
 
 function atomicWriteJson(filePath, data) {
@@ -116,6 +185,10 @@ function sendMenuAction(action) {
 }
 
 function showAboutDialog() {
+  syncPolicyMetaFromDisk();
+  const policyLine = activePolicyMeta.isCustom
+    ? `当前生效政策版本：${activePolicyMeta.version}（已加载自定义政策包：${activePolicyMeta.customSource}，核验于 ${activePolicyMeta.verifiedAt}）`
+    : `政策版本：${activePolicyMeta.version}（依据黔东南财行〔2024〕46号，2024-09-25生效，核验于 ${activePolicyMeta.verifiedAt}）`;
   dialog.showMessageBox(mainWindow || undefined, {
     type: 'info',
     title: `关于 ${APP_NAME}`,
@@ -123,8 +196,8 @@ function showAboutDialog() {
     detail: [
       `软件名称：${APP_PACKAGE}`,
       `技术开发：${APP_ORG}`,
-      '政策版本：QDNPC-2024.46-v2.1（依据黔东南财行〔2024〕46号，2024-09-25生效）',
-      '离线运行说明：应用不发起网络请求，OCR 模型与 PDF 字体资源均内置随应用本地加载；草稿与历史记录存放于本机应用数据目录，可在历史记录面板一键彻底清除。',
+      policyLine,
+      '离线运行说明：应用不发起后台网络请求，OCR 模型与 PDF 字体资源均内置随应用本地加载；草稿、票夹与历史记录均存放于本机应用数据目录，可一键彻底清除。',
     ].join('\n\n'),
     buttons: ['确定'],
   });
@@ -190,6 +263,11 @@ function buildAppMenu() {
       label: '帮助',
       submenu: [
         { label: '载入示例数据', click: () => sendMenuAction('load-demo') },
+        { type: 'separator' },
+        { label: '导入校内政策标准更新包 (.json)…', click: () => sendMenuAction('import-policy') },
+        { label: '恢复内置默认 46 号文标准', click: () => sendMenuAction('reset-policy') },
+        { type: 'separator' },
+        { label: '前往下载最新版本…', click: () => shell.openExternal(RELEASE_LATEST_URL) },
         { type: 'separator' },
         { label: `关于 ${APP_NAME}`, click: showAboutDialog },
       ],
@@ -395,6 +473,10 @@ ipcMain.handle('doc:toPdf', async (_e, html, orientation, defaultName) => {
 
 function resolveManagedRawPath(item) {
   if (!item) return '';
+  if (item.inboxRawFileId) {
+    const p = path.join(getInboxFilesDir(), `${safeId(item.inboxRawFileId)}.bin`);
+    if (fs.existsSync(p)) return p;
+  }
   const recordsDir = getRecordsDir();
   if (item.rawFileId) {
     const p = path.join(recordsDir, 'draft_files', `${safeId(item.rawFileId)}.bin`);
@@ -406,6 +488,52 @@ function resolveManagedRawPath(item) {
   }
   return '';
 }
+
+ipcMain.handle('organizer:exportFolder', async (_e, folderSuggestion, payload) => {
+  const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow || undefined, {
+    title: '选择票据整理导出文件夹',
+    defaultPath: app.getPath('documents'),
+    properties: ['openDirectory', 'createDirectory'],
+    buttonLabel: '导出到此文件夹',
+  });
+  if (canceled || !filePaths || !filePaths.length) return null;
+  const targetDir = path.join(filePaths[0], sanitizeFilename(folderSuggestion || '票据规范归档'));
+  fs.mkdirSync(targetDir, { recursive: true });
+
+  const exportedFiles = [];
+  for (const item of payload?.items || []) {
+    if (!item || !item.targetName) continue;
+    const dst = path.join(targetDir, sanitizeFilename(item.targetName));
+    const srcPath = resolveManagedRawPath(item);
+    if (srcPath) {
+      fs.copyFileSync(srcPath, dst);
+      exportedFiles.push(dst);
+    } else if (item.b64) {
+      fs.writeFileSync(dst, Buffer.from(item.b64, 'base64'));
+      exportedFiles.push(dst);
+    }
+  }
+  let csvPath = '';
+  if (payload?.csvName && payload?.csvText) {
+    csvPath = path.join(targetDir, sanitizeFilename(payload.csvName));
+    fs.writeFileSync(csvPath, payload.csvText, 'utf-8');
+  }
+  if (payload?.manifestText) {
+    fs.writeFileSync(path.join(targetDir, sanitizeFilename(payload.manifestName || '归档清单说明.txt')), payload.manifestText, 'utf-8');
+  }
+  return { dir: targetDir, files: exportedFiles, csvPath };
+});
+
+ipcMain.handle('organizer:exportCsv', async (_e, defaultName, csvText) => {
+  const safeName = sanitizeFilename(defaultName || '年度报销台账.csv');
+  const { canceled, filePath } = await dialog.showSaveDialog(mainWindow || undefined, {
+    defaultPath: path.join(app.getPath('documents'), safeName.endsWith('.csv') ? safeName : `${safeName}.csv`),
+    filters: [{ name: 'CSV 表格（UTF-8 BOM）', extensions: ['csv'] }],
+  });
+  if (canceled || !filePath) return null;
+  fs.writeFileSync(filePath, String(csvText || ''), 'utf-8');
+  return filePath;
+});
 
 ipcMain.handle('doc:exportBatch', async (_e, docs, folderSuggestion, originalExports) => {
   const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow || undefined, {
@@ -742,6 +870,61 @@ ipcMain.handle('records:list', () => {
   }
 });
 
+function extractInvoiceNosFromState(st) {
+  const set = new Set();
+  for (const f of st?.files || []) {
+    if (!f || f.ignored || f.duplicateOf || f.status === 'error') continue;
+    const inv = String(f.data?.invoiceNo || '').trim();
+    if (inv.length >= 6) set.add(inv);
+  }
+  for (const list of [st?.legs, st?.lodging, st?.misc]) {
+    for (const item of list || []) {
+      const inv = String(item?.invoiceNo || '').trim();
+      if (inv.length >= 6) set.add(inv);
+    }
+  }
+  return [...set].slice(0, 60);
+}
+
+function buildRecordSummary(record, id, nextState, now) {
+  const reimbStatus = record.reimbStatus || nextState?.reimbStatus || 'pending';
+  const activeFiles = (nextState?.files || []).filter((f) => f && !f.ignored && !f.duplicateOf && f.status !== 'error');
+  const voucherCount = activeFiles.filter((f) => CLAIMABLE_VOUCHER_KINDS.has(f.kind)).length;
+  return {
+    id,
+    title: record.title || '未命名差旅单',
+    travelers: [nextState?.travelers, nextState?.companions, nextState?.students].filter(Boolean).join('、'),
+    mainTraveler: nextState?.travelers || '',
+    companions: nextState?.companions || '',
+    students: nextState?.students || '',
+    destination: nextState?.destination || '',
+    purpose: nextState?.purpose || '',
+    fundProject: record.fundProject ?? nextState?.fundProject ?? '',
+    reimbStatus,
+    returnNote: record.returnNote ?? nextState?.returnNote ?? '',
+    paidDate: record.paidDate ?? nextState?.paidDate ?? '',
+    start: nextState?.start || '',
+    end: nextState?.end || '',
+    total: Number(record.total) || 0,
+    fileCount: (nextState?.files || []).length,
+    invoiceCount: Number.isFinite(Number(record.invoiceCount)) ? Number(record.invoiceCount) : voucherCount,
+    invoiceNos: extractInvoiceNosFromState(nextState),
+    updatedAt: now,
+  };
+}
+
+function upsertRecordSummary(dir, summary) {
+  const indexPath = path.join(dir, 'index.json');
+  let index = [];
+  try {
+    if (fs.existsSync(indexPath)) index = JSON.parse(fs.readFileSync(indexPath, 'utf-8'));
+  } catch { index = []; }
+  const pos = index.findIndex((x) => x.id === summary.id);
+  if (pos >= 0) index[pos] = summary;
+  else index.unshift(summary);
+  atomicWriteJson(indexPath, index);
+}
+
 ipcMain.handle('records:save', (_e, record, attachments) => {
   const dir = getRecordsDir();
   const id = safeId(record.id) || `rec_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
@@ -782,6 +965,14 @@ ipcMain.handle('records:save', (_e, record, attachments) => {
       storedFiles[f.id] = fname;
       continue;
     }
+    if (f.inboxRawFileId) {
+      const inboxBin = path.join(getInboxFilesDir(), `${safeId(f.inboxRawFileId)}.bin`);
+      if (fs.existsSync(inboxBin)) {
+        fs.copyFileSync(inboxBin, dst);
+        storedFiles[f.id] = fname;
+        continue;
+      }
+    }
     if (f.sourceRecordId && f.storedFileName) {
       const prevPath = path.join(dir, safeId(f.sourceRecordId), 'files', path.basename(f.storedFileName));
       if (fs.existsSync(prevPath)) {
@@ -814,31 +1005,46 @@ ipcMain.handle('records:save', (_e, record, attachments) => {
   const full = { ...record, id, reimbStatus, state: nextState, updatedAt: now, storedFiles };
   atomicWriteJson(recPath, full);
 
-  const indexPath = path.join(dir, 'index.json');
-  let index = [];
-  try {
-    if (fs.existsSync(indexPath)) index = JSON.parse(fs.readFileSync(indexPath, 'utf-8'));
-  } catch { index = []; }
-  const summary = {
-    id,
-    title: record.title || '未命名差旅单',
-    travelers: [nextState?.travelers, nextState?.companions, nextState?.students].filter(Boolean).join('、'),
-    destination: nextState?.destination || '',
-    purpose: nextState?.purpose || '',
-    fundProject: nextState?.fundProject || '',
-    reimbStatus,
-    returnNote: nextState?.returnNote || '',
-    paidDate: nextState?.paidDate || '',
-    start: nextState?.start || '',
-    end: nextState?.end || '',
-    total: record.total || 0,
-    fileCount: (nextState?.files || []).length,
-    updatedAt: now,
-  };
-  const pos = index.findIndex((x) => x.id === id);
-  if (pos >= 0) index[pos] = summary;
-  else index.unshift(summary);
-  atomicWriteJson(indexPath, index);
+  const summary = buildRecordSummary(full, id, nextState, now);
+  upsertRecordSummary(dir, summary);
+  return summary;
+});
+
+ipcMain.handle('records:updateMeta', (_e, rawId, patch) => {
+  const id = safeId(rawId);
+  if (!id || !patch || typeof patch !== 'object') return null;
+  const dir = getRecordsDir();
+  const recPath = path.join(dir, id, 'record.json');
+  if (!fs.existsSync(recPath)) return null;
+  const rec = JSON.parse(fs.readFileSync(recPath, 'utf-8'));
+  const allowedStatuses = new Set(['draft', 'pending', 'submitted', 'returned', 'paid']);
+  if (patch.reimbStatus && allowedStatuses.has(patch.reimbStatus)) {
+    rec.reimbStatus = patch.reimbStatus;
+    if (rec.state) rec.state.reimbStatus = patch.reimbStatus;
+    if (patch.reimbStatus === 'paid' && !patch.paidDate) {
+      const d = new Date();
+      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      rec.paidDate = iso;
+      if (rec.state) rec.state.paidDate = iso;
+    }
+  }
+  if (patch.fundProject !== undefined) {
+    rec.fundProject = String(patch.fundProject || '').slice(0, 80);
+    if (rec.state) rec.state.fundProject = rec.fundProject;
+  }
+  if (patch.returnNote !== undefined) {
+    rec.returnNote = String(patch.returnNote || '').slice(0, 200);
+    if (rec.state) rec.state.returnNote = rec.returnNote;
+  }
+  if (patch.paidDate !== undefined) {
+    rec.paidDate = String(patch.paidDate || '').slice(0, 16);
+    if (rec.state) rec.state.paidDate = rec.paidDate;
+  }
+  const now = new Date().toISOString();
+  rec.updatedAt = now;
+  atomicWriteJson(recPath, rec);
+  const summary = buildRecordSummary(rec, id, rec.state, now);
+  upsertRecordSummary(dir, summary);
   return summary;
 });
 
@@ -922,15 +1128,336 @@ ipcMain.handle('records:delete', (_e, rawId) => {
   return true;
 });
 
-// S-4：一键彻底清除本机所有草稿、历史记录与原票附件
+// S-4：一键彻底清除本机所有草稿、历史记录、票夹与原票附件
 ipcMain.handle('records:clearAll', () => {
   try {
     const dir = path.join(app.getPath('userData'), 'records');
     if (fs.existsSync(dir)) fs.rmSync(dir, { recursive: true, force: true });
     fs.mkdirSync(dir, { recursive: true });
+    const inboxDir = path.join(app.getPath('userData'), 'inbox');
+    if (fs.existsSync(inboxDir)) fs.rmSync(inboxDir, { recursive: true, force: true });
     return true;
   } catch {
     return false;
+  }
+});
+
+// ---------- 独立待整理票夹持久化（userData/inbox/，绝不与 records/draft_files/ 混放） ----------
+ipcMain.handle('inbox:load', () => {
+  try {
+    const p = path.join(getInboxDir(), 'inbox.json');
+    if (!fs.existsSync(p)) return { files: [] };
+    const parsed = JSON.parse(fs.readFileSync(p, 'utf-8'));
+    return parsed && Array.isArray(parsed.files) ? parsed : { files: [] };
+  } catch {
+    return { files: [] };
+  }
+});
+
+ipcMain.handle('inbox:save', (_e, payload) => {
+  try {
+    const p = path.join(getInboxDir(), 'inbox.json');
+    const files = Array.isArray(payload?.files) ? payload.files.map((f) => ({ ...f, rawB64: '' })) : [];
+    atomicWriteJson(p, { savedAt: new Date().toISOString(), files });
+    return true;
+  } catch {
+    return false;
+  }
+});
+
+ipcMain.handle('inbox:saveRaw', (_e, rawFileId, b64) => {
+  try {
+    const id = safeId(rawFileId);
+    if (!id || !b64) return { ok: false, size: 0 };
+    const buf = Buffer.from(b64, 'base64');
+    if (!buf.length || buf.length > MAX_RAW_DRAFT_BYTES) return { ok: false, size: buf.length };
+    fs.writeFileSync(path.join(getInboxFilesDir(), `${id}.bin`), buf);
+    return { ok: true, size: buf.length };
+  } catch {
+    return { ok: false, size: 0 };
+  }
+});
+
+ipcMain.handle('inbox:loadRaw', (_e, rawFileId) => {
+  try {
+    const id = safeId(rawFileId);
+    if (!id) return '';
+    const p = path.join(getInboxFilesDir(), `${id}.bin`);
+    if (!fs.existsSync(p)) return '';
+    return fs.readFileSync(p).toString('base64');
+  } catch {
+    return '';
+  }
+});
+
+ipcMain.handle('inbox:gcFiles', (_e, activeIds) => {
+  try {
+    const dir = getInboxFilesDir();
+    const keep = new Set((Array.isArray(activeIds) ? activeIds : []).map(safeId).filter(Boolean));
+    let removed = 0;
+    for (const f of fs.readdirSync(dir)) {
+      const idPart = path.basename(f, path.extname(f));
+      if (!keep.has(idPart)) {
+        try {
+          fs.unlinkSync(path.join(dir, f));
+          removed += 1;
+        } catch { /* ignore */ }
+      }
+    }
+    return removed;
+  } catch {
+    return 0;
+  }
+});
+
+ipcMain.handle('inbox:clear', () => {
+  try {
+    const dir = path.join(app.getPath('userData'), 'inbox');
+    if (fs.existsSync(dir)) fs.rmSync(dir, { recursive: true, force: true });
+    return true;
+  } catch {
+    return false;
+  }
+});
+
+ipcMain.handle('inbox:copyRawToDraft', (_e, inboxRawId, draftRawId) => {
+  try {
+    const srcId = safeId(inboxRawId);
+    const dstId = safeId(draftRawId || inboxRawId);
+    if (!srcId || !dstId) return false;
+    const src = path.join(getInboxFilesDir(), `${srcId}.bin`);
+    if (!fs.existsSync(src)) return false;
+    fs.copyFileSync(src, path.join(getDraftFilesDir(), `${dstId}.bin`));
+    return true;
+  } catch {
+    return false;
+  }
+});
+
+ipcMain.handle('inbox:copyDraftRawToInbox', (_e, draftRawId, inboxRawId) => {
+  try {
+    const srcId = safeId(draftRawId);
+    const dstId = safeId(inboxRawId || draftRawId);
+    if (!srcId || !dstId) return false;
+    const src = path.join(getDraftFilesDir(), `${srcId}.bin`);
+    if (!fs.existsSync(src)) return false;
+    fs.copyFileSync(src, path.join(getInboxFilesDir(), `${dstId}.bin`));
+    return true;
+  } catch {
+    return false;
+  }
+});
+
+// ---------- .teapkg.zip 便携工程包导入导出（复用 src/teapkg.js 安全解包引擎） ----------
+let teapkgMod = null;
+async function loadTeapkgMod() {
+  if (!teapkgMod) {
+    teapkgMod = await import(pathToFileURL(path.join(__dirname, '..', 'src', 'teapkg.js')).href);
+  }
+  return teapkgMod;
+}
+
+function persistImportedTeapkgItem(mod, item, conflictStrategy = 'keep') {
+  const dir = getRecordsDir();
+  const indexPath = path.join(dir, 'index.json');
+  let existingIds = [];
+  const existingById = new Map();
+  try {
+    if (fs.existsSync(indexPath)) {
+      const idx = JSON.parse(fs.readFileSync(indexPath, 'utf-8'));
+      if (Array.isArray(idx)) {
+        for (const x of idx) {
+          if (x && x.id) {
+            existingIds.push(x.id);
+            if (!existingById.has(x.id)) existingById.set(x.id, x);
+          }
+        }
+      }
+    }
+  } catch { existingIds = []; }
+
+  const resolved = mod.resolveImportRecordConflict(item.record, existingIds, conflictStrategy);
+  if (resolved.hasConflict && resolved.action === 'keep') {
+    const existingId = safeId(resolved.resolvedId) || safeId(item.record?.id);
+    const existingSummary = existingById.get(existingId) || { id: existingId, title: item.record?.title || existingId };
+    return { summary: existingSummary, hasConflict: true, action: 'keep', skipped: true };
+  }
+
+  const rec = resolved.record;
+  const id = safeId(resolved.resolvedId) || `rec_imp_${Date.now()}`;
+  const recDir = path.join(dir, id);
+  const filesDir = path.join(recDir, 'files');
+  fs.mkdirSync(filesDir, { recursive: true });
+
+  const storedFiles = {};
+  for (const att of item.attachments || []) {
+    if (!att || !att.bytes || !att.bytes.length) continue;
+    const fname = sanitizeFilename(att.storedFileName || `${safeId(att.fileId || 'att')}_${att.originalName || 'file.bin'}`);
+    fs.writeFileSync(path.join(filesDir, fname), Buffer.from(att.bytes));
+    if (att.fileId) storedFiles[att.fileId] = fname;
+  }
+
+  const nextState = {
+    ...rec.state,
+    recordId: id,
+    files: (rec.state?.files || []).map((f) => ({
+      ...f,
+      rawB64: '',
+      sourceRecordId: storedFiles[f.id] ? id : (f.sourceRecordId || ''),
+      storedFileName: storedFiles[f.id] || f.storedFileName || '',
+    })),
+  };
+  const now = new Date().toISOString();
+  const who = String(nextState.travelers || '').split(/[,，、;；\s]+/)[0] || '未填姓名';
+  const title = rec.title || `${who} · ${nextState.destination || '未填目的地'} · ${nextState.start || now.slice(0, 10)}`;
+  const full = {
+    ...rec,
+    id,
+    title,
+    reimbStatus: rec.reimbStatus || nextState.reimbStatus || 'pending',
+    state: nextState,
+    storedFiles,
+    updatedAt: now,
+  };
+  atomicWriteJson(path.join(recDir, 'record.json'), full);
+  const summary = buildRecordSummary(full, id, nextState, now);
+  upsertRecordSummary(dir, summary);
+  return { summary, hasConflict: resolved.hasConflict, action: resolved.action, skipped: false };
+}
+
+ipcMain.handle('teapkg:export', async (_e, recordIds, defaultName) => {
+  const ids = (Array.isArray(recordIds) ? recordIds : [recordIds]).map(safeId).filter(Boolean);
+  if (!ids.length) return null;
+  const dir = getRecordsDir();
+  const bundleItems = [];
+  for (const id of ids) {
+    const recPath = path.join(dir, id, 'record.json');
+    if (!fs.existsSync(recPath)) continue;
+    const rec = JSON.parse(fs.readFileSync(recPath, 'utf-8'));
+    const filesDir = path.join(dir, id, 'files');
+    const attachments = [];
+    for (const [fid, fname] of Object.entries(rec.storedFiles || {})) {
+      const p = path.join(filesDir, path.basename(fname));
+      if (!fs.existsSync(p)) continue;
+      const metaFile = (rec.state?.files || []).find((f) => f && f.id === fid);
+      attachments.push({
+        fileId: fid,
+        storedFileName: path.basename(fname),
+        originalName: metaFile?.name || path.basename(fname),
+        bytes: new Uint8Array(fs.readFileSync(p)),
+      });
+    }
+    bundleItems.push({ record: rec, attachments });
+  }
+  if (!bundleItems.length) return null;
+
+  const fallbackName = bundleItems.length === 1
+    ? `${sanitizeFilename(bundleItems[0].record.title || bundleItems[0].record.id)}_报销工程包.teapkg.zip`
+    : `出差报销工程包合集_${bundleItems.length}笔.teapkg.zip`;
+  const safeName = sanitizeFilename(defaultName || fallbackName);
+  const finalName = safeName.endsWith('.teapkg.zip') ? safeName : `${safeName.replace(/\.zip$/i, '')}.teapkg.zip`;
+
+  const { canceled, filePath } = await dialog.showSaveDialog(mainWindow || undefined, {
+    title: '导出跨电脑便携工程包 (.teapkg.zip)',
+    defaultPath: path.join(app.getPath('documents'), finalName),
+    filters: [{ name: '报销便携工程包 (*.teapkg.zip)', extensions: ['zip'] }],
+  });
+  if (canceled || !filePath) return null;
+
+  const mod = await loadTeapkgMod();
+  const packed = bundleItems.length === 1
+    ? await mod.packTeapkg(bundleItems[0].record, bundleItems[0].attachments, { appVersion: PKG_VERSION })
+    : await mod.packTeapkgBundle(bundleItems, { appVersion: PKG_VERSION });
+  fs.writeFileSync(filePath, Buffer.from(packed.zipBytes));
+  return { path: filePath, count: bundleItems.length };
+});
+
+async function importTeapkgBuffer(buf, conflictStrategy = 'keep') {
+  const mod = await loadTeapkgMod();
+  const unpacked = await mod.unpackTeapkg(new Uint8Array(buf));
+  const imported = [];
+  const skipped = [];
+  const conflicts = [];
+  for (const item of unpacked.items) {
+    const res = persistImportedTeapkgItem(mod, item, conflictStrategy);
+    if (res.skipped) skipped.push(res.summary);
+    else imported.push(res.summary);
+    if (res.hasConflict) conflicts.push({ id: res.summary.id, action: res.action, skipped: Boolean(res.skipped) });
+  }
+  return { ok: true, imported, skipped, conflicts, bundleType: unpacked.bundleType };
+}
+
+ipcMain.handle('teapkg:pickAndImport', async (_e, conflictStrategy = 'keep') => {
+  const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow || undefined, {
+    title: '选择要导入的报销工程包 (.teapkg.zip)',
+    properties: ['openFile'],
+    filters: [{ name: '报销工程包 (*.teapkg.zip / *.zip)', extensions: ['zip'] }],
+  });
+  if (canceled || !filePaths || !filePaths.length) return null;
+  try {
+    const buf = fs.readFileSync(filePaths[0]);
+    return await importTeapkgBuffer(buf, conflictStrategy);
+  } catch (err) {
+    return { ok: false, error: err?.message || '工程包导入失败' };
+  }
+});
+
+ipcMain.handle('teapkg:importBase64', async (_e, b64, conflictStrategy = 'keep') => {
+  try {
+    const buf = Buffer.from(String(b64 || ''), 'base64');
+    return await importTeapkgBuffer(buf, conflictStrategy);
+  } catch (err) {
+    return { ok: false, error: err?.message || '工程包导入失败' };
+  }
+});
+
+// ---------- 外部校内政策更新包 (.json) 校验与持久化 ----------
+let policyLoaderMod = null;
+async function loadPolicyLoaderMod() {
+  if (!policyLoaderMod) {
+    policyLoaderMod = await import(pathToFileURL(path.join(__dirname, '..', 'src', 'policyLoader.js')).href);
+  }
+  return policyLoaderMod;
+}
+
+ipcMain.handle('policy:loadCustom', async () => {
+  return await syncPolicyMetaFromDisk();
+});
+
+ipcMain.handle('policy:importFile', async () => {
+  const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow || undefined, {
+    title: '导入校内差旅政策更新包 (.json)',
+    properties: ['openFile'],
+    filters: [{ name: '政策更新包 (*.json)', extensions: ['json'] }],
+  });
+  if (canceled || !filePaths || !filePaths.length) return null;
+  try {
+    const raw = fs.readFileSync(filePaths[0], 'utf-8');
+    if (Buffer.byteLength(raw, 'utf-8') > 2 * 1024 * 1024) {
+      return { ok: false, errors: ['政策更新包文件超过 2MB 上限'] };
+    }
+    const parsed = JSON.parse(raw);
+    const mod = await loadPolicyLoaderMod();
+    const check = mod.validatePolicyPatch(parsed);
+    if (!check.valid) {
+      return { ok: false, errors: check.errors };
+    }
+    atomicWriteJson(getCustomPolicyPath(), parsed);
+    await syncPolicyMetaFromDisk();
+    return { ok: true, patch: parsed, path: filePaths[0], meta: activePolicyMeta };
+  } catch (err) {
+    return { ok: false, errors: [err?.message || 'JSON 解析失败'] };
+  }
+});
+
+ipcMain.handle('policy:reset', async () => {
+  try {
+    const p = getCustomPolicyPath();
+    if (fs.existsSync(p)) fs.unlinkSync(p);
+    await syncPolicyMetaFromDisk();
+    return { ok: true, meta: activePolicyMeta };
+  } catch (err) {
+    return { ok: false, error: err?.message || '恢复内置政策失败' };
   }
 });
 
@@ -944,6 +1471,14 @@ ipcMain.handle('shell:openPath', (_e, p) => {
   return '';
 });
 
+ipcMain.handle('shell:openExternal', (_e, url) => {
+  const u = String(url || '');
+  if (ALLOWED_EXTERNAL_PREFIXES.some((prefix) => u.startsWith(prefix))) {
+    return shell.openExternal(u);
+  }
+  return false;
+});
+
 ipcMain.handle('app:info', () => ({
   name: APP_NAME,
   org: APP_ORG,
@@ -953,8 +1488,9 @@ ipcMain.handle('app:info', () => ({
 }));
 
 // ---------- 生命周期 ----------
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   migrateLegacyRecordsIfNeeded();
+  await syncPolicyMetaFromDisk();
   cleanupStaleTempFiles();
   registerProtocol();
   buildAppMenu();

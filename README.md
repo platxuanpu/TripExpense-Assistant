@@ -38,9 +38,9 @@
 ---
 
 <div align="center">
-  <img src="docs/screenshot.png" alt="TripExpense Assistant（出差报销助手）v2.4.2 工作台界面" width="100%" />
+  <img src="docs/screenshot.png" alt="TripExpense Assistant（出差报销助手）v2.5.0 工作台界面" width="100%" />
   <br />
-  <sub>▲ <b>v2.4.2 实机工作台界面</b>：左侧核心信息渐进披露 · 中间整夹拖入与快速核对 · 右侧 5 套单据实时预览、缩放与版式配置</sub>
+  <sub>▲ <b>v2.5.0 实机工作台界面</b>：双模切换（快速报销出单 / 票夹与台账管家）· 整夹拖入与智能核对 · 5 套单据实时预览、缩放与版式配置</sub>
 </div>
 
 ---
@@ -131,6 +131,24 @@
       </ul>
     </td>
   </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h4>🧺 票夹自动拆单与日常普票整理（v2.5.0）</h4>
+      <ul>
+        <li><b>双模工作台</b>：顶栏一键切换「快速报销出单」与「票夹与台账管家」，切换零丢草稿</li>
+        <li><b>跨月混票自动分箱</b>：待整理票夹（Inbox）按返程回凯里与日期断层自动拆分多趟差旅，物理隔离于 <code>userData/inbox/</code>，转入出单支持「先归档 / 覆盖 / 取消」</li>
+        <li><b>日常非差旅普票整理</b>：自动分流办公/图书/印刷/耗材等日常发票，标红预警非本学院抬头，一键规范重命名导出文件夹 + 防公式注入 UTF-8 BOM 台账 CSV</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h4>📊 垫付台账、便携工程包与政策热更新（v2.5.0）</h4>
+      <ul>
+        <li><b>报销与垫付台账（Ledger）</b>：4 卡实时统计在外垫付未回款、退回待改与年度到账金额，支持按年份、状态及<b>发票号</b>即时检索与年度台账 CSV 导出</li>
+        <li><b><code>.teapkg.zip</code> 跨机便携包</b>：含原票附件与 SHA-256 校验清单无损迁移，内置 Zip-Slip 防护及 <code>keep / overwrite / clone</code> 三冲突策略</li>
+        <li><b>外部政策 <code>.json</code> 热加载</b>：支持在「帮助」菜单离线导入校内补充政策包并实时刷新核算与速查，异常自动回退内置 46 号文并带 365 天核验提醒</li>
+      </ul>
+    </td>
+  </tr>
 </table>
 
 > **隐私与安全**：应用不发起任何网络请求（CSP 严格锁定本地来源），所有票据解析、OCR 与核算均在本机完成。草稿与历史记录仅保存于本机应用数据目录，支持在「历史记录」或「文件」菜单一键彻底清除。
@@ -203,7 +221,7 @@
 # 1. 安装依赖（自动同步离线 OCR / PDF CMap 资产到 src/vendor）
 npm install
 
-# 2. 运行全量自动化测试（当前 60/60 全部通过）
+# 2. 运行全量自动化测试（当前 72/72 全部通过）
 npm test
 
 # 3. 启动桌面应用
@@ -228,17 +246,21 @@ TripExpense-Assistant/
 │   ├── parse.js                 PDF 坐标行重组 / OFD / ZIP / DOCX / XLSX / 离线 OCR 引擎
 │   ├── docBinary.js             零原生依赖纯 JS OLE2/CFB 老版 Word (.doc) 文本提取器
 │   ├── folderDrop.js            多级目录文件夹递归拖入收集器
-│   ├── organizer.js             差旅原票按明细同序规范重命名归档与清单生成模块
+│   ├── organizer.js             差旅原票规范重命名、日常普票整理、多行程聚类与安全 CSV 生成
+│   ├── inboxView.js             待整理票夹（Inbox）双模视图与跨月混票拆单交互
+│   ├── ledgerView.js            报销与垫付台账（Ledger）统计看板、发票号搜索与 .teapkg 导入导出
+│   ├── teapkg.js                跨电脑便携工程包 (.teapkg.zip) 无损打包与 Zip-Slip 安全解包
+│   ├── policyLoader.js          外部校内政策更新包 (.json) Schema 校验、热生效与深拷贝回滚
 │   ├── compute.js               费用核算、随行学生/食宿三态、跨单防重与强阻断校验
 │   ├── forms.js                 五套标准单据 HTML 模板（CSS 隔离合并打印与 2200px 2-up 拼版）
 │   └── assets/logo.svg          应用矢量图标
 ├── docs/
-│   ├── screenshot.png           v2.4.2 最新实机界面截图
+│   ├── screenshot.png           实机界面截图
 │   ├── image.png                一页看懂 · 三步上手高清指南海报
 │   ├── guide-video-cover.jpg    上手演示视频封面图
 │   └── 3set.MOV                 23 秒三步上手演示视频（1080P）
 ├── scripts/vendor.js            离线运行时资产（Tesseract / pdf.js / CMap / fflate）同步与校验
-├── test/                        12 组 60 项全链路自动化回归测试（含 1,008 次 46 号文全表矩阵校验）
+├── test/                        16 组 72 项全链路自动化回归测试（含 1,008 次 46 号文全表矩阵校验）
 ├── build/                       macOS (.icns) 与 Windows (.ico) 应用图标
 └── .github/workflows/release.yml GitHub Actions 双端自动测试与 Tag 发布工作流
 ```

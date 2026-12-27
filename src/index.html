@@ -14,10 +14,14 @@
     <img class="logo-svg" src="assets/logo.svg" width="32" height="32" alt="TripExpense Assistant Logo">
     <div class="brand-text">
       <b>出差报销助手</b>
-      <span class="ver" id="ver">v2.4.2</span>
+      <span class="ver" id="ver">v2.5.0</span>
     </div>
   </div>
-  <div class="toolbar">
+  <div class="mode-switch" role="tablist" aria-label="工作模式切换">
+    <button type="button" id="btnModeQuick" class="mode-btn on" role="tab" aria-selected="true">📝 快速报销出单</button>
+    <button type="button" id="btnModeHub" class="mode-btn" role="tab" aria-selected="false">🗂️ 票夹与台账管家 <em id="nHubBadge" class="pill hidden">0</em></button>
+  </div>
+  <div class="toolbar" id="quickToolbar">
     <button id="btnOpen" class="ghost" title="添加票据或出差文件 (Ctrl/Cmd+O)">添加票据</button>
     <button id="btnOpenFolder" class="ghost" title="选择整个票据文件夹递归导入">选文件夹</button>
     <button id="btnStdLookup" class="ghost std-btn" title="速查黔东南财行〔2024〕46号各地区淡/旺季住宿标准与原件页码">46号文标准速查</button>
@@ -201,6 +205,10 @@
     </div>
 
     <div id="importNotice" class="import-notice hidden"></div>
+    <div id="multiTripBanner" class="multi-trip-banner hidden">
+      <span id="multiTripText"></span>
+      <button type="button" id="btnSplitToInbox" class="mini-btn primary-lite">一键智能拆单 →</button>
+    </div>
     <div id="filesBar" class="files-bar hidden">
       <button type="button" id="btnToggleFiles" class="files-toggle">
         <span id="filesBarLabel">已导入文件（0）</span>
@@ -310,6 +318,19 @@
       </div>
     </div>
   </section>
+</main>
+
+<!-- 模式二：票夹与台账管家（待整理票夹 Inbox + 报销与垫付台账 Ledger） -->
+<main id="hubWorkspace" class="hub-workspace hidden">
+  <div class="hub-subbar">
+    <div class="hub-subtabs" role="tablist">
+      <button type="button" id="btnHubInbox" class="hub-tab on" data-hub-tab="inbox">📥 待整理票夹 (Inbox)</button>
+      <button type="button" id="btnHubLedger" class="hub-tab" data-hub-tab="ledger">📊 报销与垫付台账 (Ledger)</button>
+    </div>
+    <span class="small">跨月乱票自动分箱拆单 · 日常普票抬头核验与台账 CSV · 垫付追踪与 .teapkg.zip 跨电脑便携包</span>
+  </div>
+  <section id="inboxView" class="hub-panel"></section>
+  <section id="ledgerView" class="hub-panel hidden"></section>
 </main>
 
 <!-- 历史报销记录抽屉（退单返工秒改重出） -->

@@ -6,6 +6,7 @@
 export const POLICY_META = {
   version: 'QDNPC-2024.46-v2.1',
   effectiveDate: '2024-09-25',
+  verifiedAt: '2026-12-26',
   templateVersion: 'FORM-2.1',
   institution: '黔东南理工职业学院',
   developer: '教育技术与信息中心',
@@ -1009,3 +1010,21 @@ export function levelLabel(level) {
   const tier = resolvePolicyTier(level, 'county');
   return { provincial: '省级及相当职务', prefecture: '州级及相当职务', county: '县级及以下' }[tier] || '县级及以下';
 }
+
+// ---------- 内置政策只读深拷贝基准快照（供外部政策包安全回滚，绝不被运行时污染） ----------
+function deepFreeze(obj) {
+  if (!obj || typeof obj !== 'object') return obj;
+  Object.freeze(obj);
+  for (const val of Object.values(obj)) {
+    if (val && typeof val === 'object' && !Object.isFrozen(val)) deepFreeze(val);
+  }
+  return obj;
+}
+
+export const BUILTIN_POLICY_SNAPSHOT = deepFreeze(structuredClone({
+  POLICY_META,
+  MEAL,
+  TRANSIT,
+  LODGING_IN_PROVINCE,
+  LODGING_OUT_PROVINCE,
+}));

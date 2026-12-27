@@ -23,8 +23,13 @@ import {
 } from './compute.js';
 import { collectDroppedEntries } from './folderDrop.js';
 import { renderDoc, toHtml, toMergedHtml, DOC_LIST, yuan } from './forms.js';
-import { buildTravelOriginalArchivePlan } from './organizer.js';
+import { buildTravelOriginalArchivePlan, detectMultiTripInQuickMode } from './organizer.js';
+import { createInboxView } from './inboxView.js';
+import { createLedgerView } from './ledgerView.js';
+import { applyPolicyPatch, resetPolicyToBuiltin, isPolicyExpired, getActivePolicyInfo } from './policyLoader.js';
 import {
+  MEAL,
+  TRANSIT,
   levelLabel,
   resolvePolicyTier,
   LEVEL_GUIDE,
@@ -126,6 +131,10 @@ let toastTimer = null;
 let filesCollapsed = false;
 const expandedLegIds = new Set();
 let pendingExportMode = 'export';
+let appMode = 'quick'; // 'quick' | 'hub'
+let hubSubTab = 'inbox'; // 'inbox' | 'ledger'
+let inboxView = null;
+let ledgerView = null;
 
 const FIELDS = [
   'travelers', 'companions', 'students', 'level', 'department', 'purpose', 'basisDoc', 'destination',
@@ -512,6 +521,12 @@ async function handleFiles(rawList) {
 
   for (const f of incoming) {
     if (!f || !f.name) continue;
+    if (/\.teapkg\.zip$/i.test(f.name)) {
+      if (ledgerView) {
+        await ledgerView.importTeapkgFromFile(f);
+      }
+      continue;
+    }
     if (/\.zip$/i.test(f.name)) {
       try {
         const { extracted, skipped } = await expandZipFile(f);
@@ -1167,9 +1182,182 @@ function _doRecompute(renderDocsFlag, renderTabFlag = true) {
   }
 
   if (calc?.crossDupList?.length) renderFiles();
+  updateMultiTripBanner();
   if (renderTabFlag || activeTab === 'warnings') renderTab();
   if (renderDocsFlag && !activeViewerFileId) renderDocs();
   scheduleDraftSave();
+}
+
+function updateMultiTripBanner() {
+  const box = $('multiTripBanner');
+  const txt = $('multiTripText');
+  if (!box || !txt) return;
+  const det = detectMultiTripInQuickMode(state.files);
+  if (det.isMultiTrip) {
+    txt.textContent = `检测到这批文件包含 ${det.tripCount} 次独立出差行程（${det.summary}），建议切入「票夹分箱」自动拆分为多张报销单。`;
+    box.classList.remove('hidden');
+  } else {
+    box.classList.add('hidden');
+  }
+}
+
+function refreshPolicyStatusBar() {
+  const el = $('policyNote');
+  if (!el) return;
+  const info = getActivePolicyInfo();
+  const exp = isPolicyExpired();
+  const baseText = `依据：黔东南财行〔2024〕46号 · 州内伙食${MEAL.inState}/市内交通${TRANSIT.inState} · 州外${MEAL.outState}/${TRANSIT.outState}`;
+  const customHtml = info.isCustom
+    ? `<span class="policy-custom-badge" title="已加载外部校内政策更新包：${esc(info.customSource)}">[自定义政策包：${esc(info.version)}]</span>`
+    : '';
+  const expHtml = exp.expired
+    ? `<span class="policy-expiry-hint" title="可在顶部「帮助」菜单检查或导入新政策更新包">${esc(exp.message)}</span>`
+    : '';
+  el.innerHTML = `${esc(baseText)}${customHtml}${expHtml}`;
+}
+
+function updateHubBadge() {
+  const el = $('nHubBadge');
+  if (!el) return;
+  const cnt = (inboxView?.getCount?.() || 0) + (ledgerView?.getReturnedCount?.() || 0);
+  el.textContent = cnt;
+  el.classList.toggle('hidden', cnt === 0);
+}
+
+function setAppMode(mode, subTab = null) {
+  appMode = mode === 'hub' ? 'hub' : 'quick';
+  if (subTab === 'inbox' || subTab === 'ledger') hubSubTab = subTab;
+  $('layout')?.classList.toggle('hidden', appMode !== 'quick');
+  $('hubWorkspace')?.classList.toggle('hidden', appMode !== 'hub');
+  $('quickToolbar')?.classList.toggle('hidden', appMode !== 'quick');
+  $('btnModeQuick')?.classList.toggle('on', appMode === 'quick');
+  $('btnModeHub')?.classList.toggle('on', appMode === 'hub');
+  $('btnModeQuick')?.setAttribute('aria-selected', String(appMode === 'quick'));
+  $('btnModeHub')?.setAttribute('aria-selected', String(appMode === 'hub'));
+
+  $('inboxView')?.classList.toggle('hidden', hubSubTab !== 'inbox');
+  $('ledgerView')?.classList.toggle('hidden', hubSubTab !== 'ledger');
+  $('btnHubInbox')?.classList.toggle('on', hubSubTab === 'inbox');
+  $('btnHubLedger')?.classList.toggle('on', hubSubTab === 'ledger');
+
+  if (appMode === 'hub') {
+    if (hubSubTab === 'inbox') inboxView?.refresh();
+    else ledgerView?.refresh();
+  } else {
+    requestAnimationFrame(() => { if (!activeViewerFileId) applyDocZoom(); });
+  }
+}
+
+function askTransferConflictChoice(cluster) {
+  return new Promise((resolve) => {
+    const overlay = document.createElement('div');
+    overlay.className = 'drawer-overlay std-overlay';
+    overlay.innerHTML = `
+      <div class="reset-modal" role="dialog" aria-modal="true" aria-label="转入差旅簇确认">
+        <div class="drawer-head">
+          <b>工作台已有未归档内容</b>
+          <button type="button" class="mini-btn" data-choice="cancel">关闭</button>
+        </div>
+        <div class="reset-body">
+          <p>当前「快速报销出单」工作台已有未保存草稿，转入 <b>「${esc(cluster?.destination || '差旅簇')}」（${cluster?.files?.length || 0} 份文件）</b> 前请选择处理方式：</p>
+          <div class="choice-list">
+            <button type="button" class="choice-btn is-primary" data-choice="archive">
+              <b>先归档当前单再转入（推荐）</b>
+              <span>将当前工作台内容保存到历史台账后再载入新差旅簇，避免丢失数据</span>
+            </button>
+            <button type="button" class="choice-btn is-danger" data-choice="overwrite">
+              <b>直接覆盖当前单</b>
+              <span>放弃当前工作台未保存草稿，立即替换为选中的差旅簇</span>
+            </button>
+          </div>
+        </div>
+        <div class="reset-foot">
+          <button type="button" class="ghost" data-choice="cancel">取消</button>
+        </div>
+      </div>
+    `;
+    const finish = (choice) => {
+      document.removeEventListener('keydown', onKey);
+      overlay.remove();
+      resolve(choice);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') finish('cancel');
+    };
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) { finish('cancel'); return; }
+      const btn = e.target.closest?.('[data-choice]');
+      if (btn) finish(btn.dataset.choice);
+    });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(overlay);
+  });
+}
+
+async function loadClusterIntoQuickMode(cluster, prepareFilesFn = null) {
+  const hasExisting = state.files.length > 0 || state.legs.length > 0 || state.lodging.length > 0;
+  if (hasExisting) {
+    const choice = await askTransferConflictChoice(cluster);
+    if (choice === 'cancel') return false;
+    if (choice === 'archive') {
+      const saved = await saveCurrentRecord({ silent: false });
+      if (window.desk?.saveRecord && !saved) {
+        showToast('归档当前报销单失败，已取消转入以防丢失数据');
+        return false;
+      }
+    }
+  }
+  const preparedFiles = typeof prepareFilesFn === 'function'
+    ? await prepareFilesFn()
+    : (cluster.files || []);
+  pushUndo(true);
+  const profile = (() => {
+    try { return JSON.parse(localStorage.getItem('tea.profile') || 'null') || {}; } catch { return {}; }
+  })();
+  state = { ...DEFAULT_STATE(), ...profile };
+  manualFields = new Set();
+  touchedRequiredFields = new Set();
+  validationTriggered = false;
+  for (const f of preparedFiles) {
+    state.files.push(f);
+    mergeFileToEntries(f);
+  }
+  recomputeAutoMeta();
+  closeViewer();
+  showImportNotice([]);
+  syncForm();
+  renderFiles();
+  recompute();
+  setAppMode('quick');
+  showToast(`已将「${cluster.destination}」差旅簇（${preparedFiles.length} 份文件）载入出单工作台`);
+  return true;
+}
+
+async function handleImportPolicyPack() {
+  if (!window.desk?.importPolicyPack) return;
+  const res = await window.desk.importPolicyPack();
+  if (!res) return;
+  if (!res.ok) {
+    alert(`政策更新包校验未通过，已拒绝加载：\n\n${(res.errors || []).join('\n')}`);
+    return;
+  }
+  const applied = applyPolicyPatch(res.patch);
+  if (!applied.ok) {
+    alert(`政策更新包应用失败：\n\n${(applied.errors || []).join('\n')}`);
+    return;
+  }
+  refreshPolicyStatusBar();
+  recompute();
+  showToast(`已热生效校内政策更新包：${applied.meta.version}（${applied.appliedCount} 项标准已更新）`, '', null, 5500);
+}
+
+async function handleResetPolicyPack() {
+  if (!window.desk?.resetPolicyPack) return;
+  await window.desk.resetPolicyPack();
+  resetPolicyToBuiltin();
+  refreshPolicyStatusBar();
+  recompute();
+  showToast('已恢复内置默认 46 号文标准（QDNPC-2024.46-v2.1）');
 }
 
 // ---------------- 中间卡片式明细编辑器 ----------------
@@ -2121,7 +2309,70 @@ async function init() {
     else document.body.classList.add('platform-win');
   }
 
-  $('policyNote').textContent = '依据：黔东南财行〔2024〕46号 · 州内伙食80/市内交通30 · 州外100/80';
+  // 启动时加载本地自定义政策更新包（如有），校验失败则温和提示并自动回退内置 46 号文标准
+  let policyFallbackMsg = '';
+  if (window.desk?.loadCustomPolicy) {
+    const customRes = await window.desk.loadCustomPolicy().catch(() => null);
+    const patch = customRes && typeof customRes === 'object' && 'patch' in customRes ? customRes.patch : customRes;
+    if (customRes?.fallback && customRes?.error) {
+      resetPolicyToBuiltin();
+      policyFallbackMsg = `自定义政策包校验失败，已自动回退内置 46 号文标准（${customRes.error}）`;
+    } else if (patch) {
+      const applied = applyPolicyPatch(patch);
+      if (!applied?.ok) {
+        resetPolicyToBuiltin();
+        policyFallbackMsg = '自定义政策包校验失败，已自动回退内置 46 号文标准';
+      }
+    }
+  }
+  refreshPolicyStatusBar();
+  if (policyFallbackMsg) {
+    setTimeout(() => showToast(policyFallbackMsg, '', null, 6500), 600);
+  }
+
+  // 初始化双模视图（待整理票夹 Inbox + 报销与垫付台账 Ledger）
+  inboxView = createInboxView({
+    getClaimedFingerprints: () => claimedFingerprints,
+    toNativeFile,
+    loadClusterIntoQuickMode,
+    showToast,
+    onBadgeChange: updateHubBadge,
+    onTeapkgDrop: (f) => ledgerView?.importTeapkgFromFile(f),
+  });
+  ledgerView = createLedgerView({
+    openRecordInQuickMode: async (id) => {
+      await loadHistoryRecord(id);
+      setAppMode('quick');
+    },
+    onRecordsMutated: async (deletedId) => {
+      await refreshHistoryCount();
+      await refreshClaimedFingerprints();
+      if (deletedId && state.recordId === deletedId) {
+        state.recordId = '';
+        gcDraftPreviews();
+      }
+      recompute();
+      inboxView?.refresh();
+    },
+    showToast,
+    onBadgeChange: updateHubBadge,
+  });
+
+  // 顶部双模切换与子页签绑定
+  if ($('btnModeQuick')) $('btnModeQuick').onclick = () => setAppMode('quick');
+  if ($('btnModeHub')) $('btnModeHub').onclick = () => setAppMode('hub');
+  if ($('btnHubInbox')) $('btnHubInbox').onclick = () => setAppMode('hub', 'inbox');
+  if ($('btnHubLedger')) $('btnHubLedger').onclick = () => setAppMode('hub', 'ledger');
+  if ($('btnSplitToInbox')) {
+    $('btnSplitToInbox').onclick = async () => {
+      if (!state.files.length) return;
+      const toMove = [...state.files];
+      await inboxView.receiveQuickModeFiles(toMove);
+      performReset({ keepProfile: true });
+      setAppMode('hub', 'inbox');
+      showToast('已将混合票据一键转入「待整理票夹」并自动拆分为独立差旅簇');
+    };
+  }
 
   // 自动恢复上次未完成的草稿
   if (window.desk?.loadDraft) {
@@ -2169,7 +2420,18 @@ async function init() {
     drop.classList.remove('over');
     const { files, truncated } = await collectDroppedEntries(e.dataTransfer);
     if (truncated) showToast('单次最多导入 200 个文件，已截取前 200 个进行识别', '', null, 5000);
-    if (files.length) handleFiles(files);
+    if (!files.length) return;
+    if (appMode === 'hub') {
+      const teapkgs = files.filter((f) => /\.teapkg\.zip$/i.test(f.name || ''));
+      const others = files.filter((f) => !/\.teapkg\.zip$/i.test(f.name || ''));
+      for (const pk of teapkgs) await ledgerView?.importTeapkgFromFile(pk);
+      if (others.length) {
+        setAppMode('hub', 'inbox');
+        inboxView?.addRawFiles(others);
+      }
+      return;
+    }
+    handleFiles(files);
   });
   window.addEventListener('paste', (e) => {
     const fs = e.clipboardData?.files;
@@ -2357,8 +2619,14 @@ async function init() {
       else if (action === 'undo') performUndo();
       else if (action === 'load-demo') loadDemo();
       else if (action === 'clear-all-data') clearAllLocalData();
+      else if (action === 'import-policy') handleImportPolicyPack();
+      else if (action === 'reset-policy') handleResetPolicyPack();
     });
   }
+
+  await inboxView.init();
+  await ledgerView.refresh();
+  updateHubBadge();
 
   new ResizeObserver(() => {
     clearTimeout(window.__rzTO);

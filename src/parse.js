@@ -514,10 +514,16 @@ export function classify(text, fileName = '') {
     return { kind: 'transport-other', scores: s, reason: '城际长途汽车客运票据' };
   }
 
-  // 12. 其他合法发票（如会务费/培训费/注册费）
+  // 12. 其他合法发票（如会务费/培训费/注册费 或 非差旅日常办公/图书/耗材/维修/版面费等）
   const hasReceiptWord = /会务费|培训费|注册费|会议费|收据|财政票据/.test(tCompact);
   if ((isTaxInvoice || (hasReceiptWord && /盖章|收款|电子票据|统一社会信用代码|发票/.test(tCompact))) && hasAmount) {
-    return { kind: 'invoice-other', scores: s, reason: '其他凭据发票' };
+    const dailyInfo = classifyDailyExpenseItem(t, '', fn);
+    return {
+      kind: 'invoice-other',
+      subType: dailyInfo.isDailyExpense ? 'daily-expense' : '',
+      scores: s,
+      reason: dailyInfo.isDailyExpense ? `日常非差旅报销发票（${dailyInfo.dailyCategory}）` : '其他凭据发票',
+    };
   }
 
   // 13. 兜底通知文档
@@ -626,6 +632,96 @@ export function extractBuyerName(text) {
     }
   }
   return '';
+}
+
+export function extractSellerName(text) {
+  const t = normalizeText(text);
+  const patterns = [
+    /销\s*售?\s*方(?:信息)?[^\n购]{0,18}?名\s*称\s*[:：]?\s*([^\n]{2,56})/,
+    /销\s*名\s*称\s*[:：]?\s*([^\n]{2,56})/,
+    /收款单位\s*[:：]?\s*([^\n]{2,56})/,
+  ];
+  for (const re of patterns) {
+    const m = t.match(re);
+    if (!m) continue;
+    const raw = m[1]
+      .replace(/\s*(?:\*|购\s*买?\s*方|购\s*名\s*称|统一社会信用代码|纳税人识别号|税\s*号|开票日期|项目名称|货物或应税劳务|规格型号|合\s*计|价税合计|税\s*额|金\s*额|地址|电话|开户行|备注|[¥￥]).*$/, '')
+      .replace(/^[:：\s]+|[:：\s]+$/g, '')
+      .replace(/\s+/g, '');
+    if (raw.length >= 2 && !/^(?:名称|信息|购买方|销售方|统一社会信用代码|纳税人识别号)$/.test(raw)) {
+      return raw;
+    }
+  }
+  return '';
+}
+
+const EXPECTED_BUYER_NAME = '黔东南理工职业学院';
+const ORG_SUFFIX_RE = /(?:公司|学院|大学|学校|中心|研究院|研究所|事务所|医院|银行|协会|学会|基金会|出版社|书店|商行|经营部|商店|超市|部|局|厅|处|委|院|所|馆|站|社|厂|店|行)$/;
+
+export function checkBuyerCompliance(buyerRaw) {
+  const buyer = String(buyerRaw || '').replace(/\s+/g, '').trim();
+  if (!buyer) {
+    return {
+      status: 'missing',
+      ok: false,
+      buyer: '',
+      expected: EXPECTED_BUYER_NAME,
+      warning: `未识别到购买方抬头，请核对原票是否开具为「${EXPECTED_BUYER_NAME}」`,
+    };
+  }
+  if (buyer.includes(EXPECTED_BUYER_NAME)) {
+    return {
+      status: 'ok',
+      ok: true,
+      buyer,
+      expected: EXPECTED_BUYER_NAME,
+      warning: '',
+    };
+  }
+  const isPersonal = buyer === '个人' || (/^[\u4e00-\u9fa5]{2,4}$/.test(buyer) && !ORG_SUFFIX_RE.test(buyer));
+  if (isPersonal) {
+    return {
+      status: 'personal',
+      ok: false,
+      buyer,
+      expected: EXPECTED_BUYER_NAME,
+      warning: `购买方抬头疑似开具为个人（${buyer}），非本学院「${EXPECTED_BUYER_NAME}」`,
+    };
+  }
+  return {
+    status: 'external',
+    ok: false,
+    buyer,
+    expected: EXPECTED_BUYER_NAME,
+    warning: `购买方抬头为「${buyer}」，非本学院名称「${EXPECTED_BUYER_NAME}」，请核对是否错开`,
+  };
+}
+
+const TRAVEL_ASSOC_ITEM_RE = /会议|会务|培训|研讨|论坛|研修|注册费|代订(?:机票|住宿|车票|房|火车)|客运|通行费|过路费|住宿|房费|客房|航空|铁路|轮船|水路|差旅/;
+const DAILY_EXPENSE_RULES = [
+  ['办公耗材', /办公用品|文具|耗材|墨盒|硒鼓|纸张|碳粉|文件夹|打印纸|A4纸/],
+  ['印刷复印', /印刷|复印|打印费|装订|图文制作|标书制作|宣传册/],
+  ['图书期刊', /图书|书籍|教材|期刊|报刊|文献|资料费/],
+  ['版面审稿', /版面费|审稿费|论文发表|出版费|检索费/],
+  ['实验材料', /试剂|实验材料|实验耗材|材料费|元器件|器件|样品/],
+  ['电子设备', /电子产品|计算机配套|电脑配件|外设|显示器|键鼠|硬盘|U盘|存储|网卡|路由器/],
+  ['测试维修', /测试化验|检验检测|检测费|加工费|维修|维保|维护费|设备维修/],
+  ['快递邮寄', /快递|邮寄|寄递|物流服务|速递|邮政/],
+  ['技术服务', /技术服务|软件服务|信息系统服务|开发服务|咨询服务|认证服务|域名|云服务器/],
+];
+
+export function classifyDailyExpenseItem(text, item = '', fileName = '') {
+  const combined = `${item || ''} ${normalizeText(text || '').replace(/\s+/g, '')} ${fileName || ''}`;
+  // 凡含差旅/会务/培训/代订/客运/住宿特征，一律保留为差旅关联票，绝不误判为日常非差旅票
+  if (TRAVEL_ASSOC_ITEM_RE.test(combined)) {
+    return { isDailyExpense: false, dailyCategory: '' };
+  }
+  for (const [cat, re] of DAILY_EXPENSE_RULES) {
+    if (re.test(combined)) {
+      return { isDailyExpense: true, dailyCategory: cat };
+    }
+  }
+  return { isDailyExpense: false, dailyCategory: '' };
 }
 
 function detectTrainStudentFlag(text) {
@@ -1170,6 +1266,20 @@ export function extractDoc(text) {
   }
 
   // 智能提取会议/活动日期范围（严格过滤发文落款日期、截止日期与历史引用年份如 2019）
+  const cnDayNum = (s) => {
+    const str = String(s || '').trim();
+    if (/^\d+$/.test(str)) return +str;
+    const map = { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
+    if (map[str]) return map[str];
+    if (str.startsWith('十') && str.length === 2 && map[str[1]]) return 10 + map[str[1]];
+    return 0;
+  };
+  const isoAddDays = (iso, delta) => {
+    const d = new Date(iso + 'T00:00:00');
+    d.setDate(d.getDate() + delta);
+    return mkIso(d.getFullYear(), d.getMonth() + 1, d.getDate());
+  };
+
   let start = '', end = '';
   // 1) 优先匹配带“会议时间/培训时间/活动时间/时间/日期”上下文的显式范围
   const ctxRange = t.match(/(?:会议时间|培训时间|活动时间|举办时间|报到及会议时间|时间|日期)[^\n]{0,18}?(20[23]\d)\s*[年\-/.]\s*(\d{1,2})\s*[月\-/.]\s*(\d{1,2})\s*日?\s*(?:至|到|[-–—~])\s*(?:(20[23]\d)\s*[年\-/.]\s*)?(?:(\d{1,2})\s*[月\-/.]\s*)?(\d{1,2})\s*日?/);
@@ -1193,13 +1303,67 @@ export function extractDoc(text) {
       if (a && b && b >= a && daysBetween(a, b) <= 21) { start = a; end = b; }
     }
   }
-  // 3) 过滤落款/截止/旧年份后的日期兜底（避免 2019 历史文件年份或落款日期污染）
-  const allDates = extractDates(t).filter((d) => {
+  // 2.5) P2-5：正文活动锚点日期（如“拟于2024年6月14日召开……”“定于2026年5月18日举办……会期3天”），绝不被文末落款成文日向前拉长
+  if (!start) {
+    const anchorRe = /(?:拟于|定于|兹定于|将于|特定于|决定于|于)\s*(20[23]\d)\s*[年\-/.]\s*(\d{1,2})\s*[月\-/.]\s*(\d{1,2})\s*日?([^\n。；;]{0,42}?(?:召开|举办|举行|开展|报到|培训|开班|启动|开幕|进行|召开|举行))/;
+    const ctxSingleRe = /(?:会议时间|培训时间|活动时间|开会时间|报到时间|举办时间)\s*[:：]?\s*(20[23]\d)\s*[年\-/.]\s*(\d{1,2})\s*[月\-/.]\s*(\d{1,2})\s*日?/;
+    const am = t.match(anchorRe) || t.match(ctxSingleRe);
+    if (am) {
+      const a = mkIso(+am[1], +am[2], +am[3]);
+      if (a) {
+        start = a;
+        const tailWindow = t.slice(am.index, Math.min(t.length, am.index + am[0].length + 60));
+        const durM = tailWindow.match(/(?:会期|为期|共|历时)\s*([1-9]\d?|[一二两三四五六七八九十]{1,2})\s*天/);
+        const dur = durM ? cnDayNum(durM[1]) : 0;
+        end = dur >= 2 && dur <= 21 ? (isoAddDays(a, dur - 1) || a) : a;
+      }
+    }
+  }
+
+  // 3) P2-5：识别并剔除公文末尾最后 2~3 行无前缀的落款成文日期（紧跟发文机关署名或文末独立落款行）
+  const rawLines = t.split('\n');
+  const lineOffsets = [];
+  let cursor = 0;
+  for (const rl of rawLines) {
+    lineOffsets.push({ text: rl, trimmed: rl.trim(), start: cursor, end: cursor + rl.length });
+    cursor += rl.length + 1;
+  }
+  const nonEmptyLines = lineOffsets.filter((l) => l.trimmed.length > 0);
+  const tailLines = nonEmptyLines.slice(-3);
+  const ISSUING_ORG_RE = /(?:办公室|委员会|教育厅|教育局|财政厅|财政局|人社厅|科技厅|发改委|学院|大学|学校|中心|学会|协会|秘书处|组委会|筹委会|政府|党委|处|部|厅|局|科)$/;
+  const isSignatureDateLine = (lineInfo) => {
+    const idxInNonEmpty = nonEmptyLines.indexOf(lineInfo);
+    if (idxInNonEmpty < 0 || idxInNonEmpty < nonEmptyLines.length - 3) return false;
+    if (nonEmptyLines.length < 2) return false;
+    const stripped = lineInfo.trimmed
+      .replace(/20[123]\d\s*[年\-/.]\s*\d{1,2}\s*[月\-/.]\s*\d{1,2}\s*日?/g, '')
+      .replace(/[（()）\s]/g, '');
+    // 该行除了日期（以及可选的发文机关名）外无其他正文动词
+    const pureDateLine = stripped.length === 0;
+    const orgPlusDateLine = stripped.length >= 2 && stripped.length <= 24 && ISSUING_ORG_RE.test(stripped);
+    if (!pureDateLine && !orgPlusDateLine) return false;
+    if (orgPlusDateLine) return true;
+    // 纯日期行：前 1~2 行若为发文机关署名，或在文末最后 2 行且正文前文另有内容
+    const prev1 = nonEmptyLines[idxInNonEmpty - 1]?.trimmed || '';
+    const prev2 = nonEmptyLines[idxInNonEmpty - 2]?.trimmed || '';
+    if (ISSUING_ORG_RE.test(prev1) || ISSUING_ORG_RE.test(prev2)) return true;
+    return idxInNonEmpty >= nonEmptyLines.length - 2;
+  };
+  const signatureLineSpans = tailLines.filter(isSignatureDateLine).map((l) => [l.start, l.end]);
+
+  // 4) 过滤落款/截止/旧年份后的日期兜底（避免 2019 历史文件年份或落款日期污染）
+  const rawAllDates = extractDates(t).filter((d) => {
     const before = t.slice(Math.max(0, d.index - 16), d.index);
     const after = t.slice(d.index + d.raw.length, d.index + d.raw.length + 12);
     if (/印发|发文|成文|截止|前报|号|〔|\[/.test(before) || /前报|截止|印发|发文/.test(after)) return false;
     return true;
   });
+  const nonSigDates = rawAllDates.filter(
+    (d) => !signatureLineSpans.some(([s0, e0]) => d.index >= s0 && d.index <= e0)
+  );
+  // 若剔除文末落款日后仍有正文日期，优先只保留正文日期；若全文确实只有落款日且已无其他日期，保留为空避免把成文日错当出差日
+  const allDates = nonSigDates.length > 0 ? nonSigDates : (signatureLineSpans.length > 0 ? [] : rawAllDates);
+
   if (!start && allDates.length) {
     const sorted = allDates.map((d) => d.iso).sort();
     const newest = sorted[sorted.length - 1];
@@ -1239,22 +1403,63 @@ export function extractDoc(text) {
   };
 }
 
-export function extractGeneric(text) {
+export function extractGeneric(text, fileName = '') {
   const t = normalizeText(text);
   const amounts = extractAmounts(t);
   const invoiceDate = extractInvoiceDate(t);
   const dates = extractDates(t);
   const cleanT = stripBuyerBoilerplate(t);
+  const amount = pickAmount(amounts, ['价税合计', '小写', '合计', '金额']);
+  const buyer = extractBuyerName(t);
+  const seller = extractSellerName(t);
+
+  // 精准提取税额（优先显式“税额”标注或“合计 ¥不含税 ¥税额”第二列，避免误把价税合计当税额）
+  let taxAmount = 0;
+  const explicitTaxM = t.match(/(?:增值税税额|税\s*额)\s*[:：]?\s*[¥￥]?\s*(\d{1,9}(?:,\d{3})*(?:\.\d{1,2})?)/);
+  if (explicitTaxM) {
+    const v = Number(explicitTaxM[1].replace(/,/g, ''));
+    if (Number.isFinite(v) && v >= 0 && (!amount || v < amount)) taxAmount = v;
+  }
+  if (!taxAmount) {
+    const sumRowM = t.match(/合\s*计[^\n]{0,10}?[¥￥]\s*(\d+(?:\.\d{1,2})?)\s+[¥￥]\s*(\d+(?:\.\d{1,2})?)/);
+    if (sumRowM) {
+      const v2 = Number(sumRowM[2]);
+      if (Number.isFinite(v2) && v2 >= 0 && (!amount || v2 < amount)) taxAmount = v2;
+    }
+  }
+  if (!taxAmount) {
+    const fallbackTax = pickAmount(amounts, ['增值税税额', '税额']);
+    if (fallbackTax > 0 && (!amount || fallbackTax < amount)) taxAmount = fallbackTax;
+  }
+
+  // 提取完整品名（如 *办公用品*A4复印纸 或 货物或应税劳务名称）
+  const starItemM = t.match(/\*([^*]{2,20})\*([^\s\n¥￥]{1,24})?/);
+  let item = '';
+  if (starItemM) {
+    const cat = starItemM[1].trim();
+    const detail = (starItemM[2] || '').replace(/(?:规格|型号|单位|数量|单价|金额|税率).*$/, '').trim();
+    item = detail ? `${cat}·${detail}` : cat;
+  } else {
+    item = firstMatch(t, /(?:货物或应税劳务|项目名称?)[:：]?\s*([^\n]{2,24})/) || '';
+  }
+  item = item.replace(/\s+/g, '').slice(0, 32);
+
+  const buyerCheck = checkBuyerCompliance(buyer);
+  const dailyInfo = classifyDailyExpenseItem(t, item, fileName);
+
   return {
-    amount: pickAmount(amounts, ['价税合计', '小写', '合计', '金额']),
+    amount,
     date: invoiceDate || (dates.length ? dates[0].iso : ''),
     invoiceDate,
     cities: findCities(cleanT),
     invoiceNo: extractInvoiceNo(t),
-    buyer: extractBuyerName(t),
-    seller: firstMatch(t, /销\s*售?\s*方(?:信息)?[^\n购]{0,16}?名\s*称\s*[:：]?\s*([^\n]{2,40})/) || '',
-    taxAmount: pickAmount(amounts, ['增值税税额', '税额']),
-    item: firstMatch(t, /\*([^*]{2,24})\*/) || firstMatch(t, /(?:货物或应税劳务|项目名称?)[:：]?\s*([^\n]{2,24})/) || '',
+    buyer,
+    buyerCheck,
+    seller,
+    taxAmount,
+    item,
+    isDailyExpense: dailyInfo.isDailyExpense,
+    dailyCategory: dailyInfo.dailyCategory,
   };
 }
 
@@ -1300,7 +1505,7 @@ export function extractByKind(kind, text, fileName = '') {
   if (kind === 'ship') return extractShip(text);
   if (kind === 'lodging' || kind === 'lodging-folio') return extractLodging(text, fileName);
   if (kind === 'doc') return extractDoc(text);
-  return extractGeneric(text);
+  return extractGeneric(text, fileName);
 }
 
 // ---------- 单文件纯文本分析入口 ----------
