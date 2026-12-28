@@ -2,6 +2,13 @@
 
 本项目遵循 [语义化版本](https://semver.org/) 规范。
 
+## [2.5.3] - 2026-12-28
+
+### 校内自研软件共创平台（`apps.qdnpc.edu.cn`）正式随 Release 自动发布
+- **正式接入 `qdnpc-apps-hub/` 一键部署流水线**：将学院正式定稿的校内自研软件共创平台（`qdnpc-apps-hub/`，含「出差报销助手」专属定制单页、GitHub Releases 每 15 分钟自动镜像引擎、Webhook 秒级同步、多软件网页上架后台 `/admin` 与师生反馈收集）完整接入主仓库及 `.github/workflows/release.yml`；每次推送 `v*` Tag 自动执行全链路测试门禁并同步发布 `qdnpc-apps-hub-docker-v*.tar.gz`、`qdnpc-apps-hub-docker-v*.zip` 与独立 `-SHA256SUMS.txt`（严格不增大 Electron 桌面安装包体积）。
+- **主仓与平台同步及双轨防误识别加固**：新增 `scripts/sync-hub-tripexpense.mjs` 与 `npm run hub:{sync,check,test,package,package:release}` 命令统一对齐版本号与最新实机截图；升级 `qdnpc-apps-hub/scripts/package-deploy.mjs` 支持外部版本号与跨平台安全打包校验；同步加固旧版 `campus-portal` 排除规则，确保新旧校内站均绝不会将平台部署包误判为桌面安装包。
+- **完善部署与无损升级说明及仓库发版 SOP**：更新 `qdnpc-apps-hub/DEPLOY.md`、`README.md` 与 Release Notes 模板（含首次 3 步部署与保留 `data/`、`.env`、`downloads/` 的无损升级命令），新增 `test/batch16-apps-hub-release.test.mjs`（全仓 82/82 通过），并将标准发版 SOP 固化为仓库规则 `.agents/rules/release-sop.md`。
+
 ## [2.5.2] - 2026-12-28
 
 ### CI 跨平台构建修复与校内部署包正式上架
