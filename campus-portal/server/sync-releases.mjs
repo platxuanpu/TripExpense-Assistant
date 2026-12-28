@@ -68,14 +68,19 @@ export function classifyAsset(filename) {
       priority: 99,
     };
   }
-  if (lower.startsWith('tripexpense-campus-portal-docker-') && lower.endsWith('.tar.gz')) {
+  if (
+    (lower.startsWith('tripexpense-campus-portal-docker-') && lower.endsWith('.tar.gz')) ||
+    lower.startsWith('qdnpc-apps-hub-docker-')
+  ) {
     return {
       platform: 'portal-deploy',
       os: 'server',
       arch: 'all',
-      label: '校内发布站 Docker 部署包',
+      label: lower.startsWith('qdnpc-apps-hub-docker-')
+        ? '校内自研软件共创平台 Docker 部署包'
+        : '校内发布站 Docker 部署包',
       shortLabel: '校内部署包',
-      desc: '供部门技术员部署或升级校内推广站使用',
+      desc: '供部门技术员部署或升级校内发布平台使用（不作为桌面客户端同步）',
       priority: 100,
     };
   }

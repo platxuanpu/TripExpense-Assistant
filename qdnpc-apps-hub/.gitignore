@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+data/
+downloads/
+*.log
+*.tmp
+.DS_Store
+Thumbs.db

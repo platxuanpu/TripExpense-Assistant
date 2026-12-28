@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0A62C4" />
+  <title>软件详情 · 黔东南理工职业学院应用软件共创平台</title>
+  <link rel="icon" href="/assets/school-emblem.png" type="image/png" />
+  <link rel="stylesheet" href="/app.css?v=3" />
+</head>
+<body>
+  <div class="top-brand-stripe" aria-hidden="true"></div>
+
+  <header class="detail-header">
+    <div class="container header-inner">
+      <div class="header-left">
+        <a href="/" class="back-hub-pill">← 返回应用软件共创平台</a>
+        <span class="header-crumb-sep" aria-hidden="true">/</span>
+        <span class="header-app-name" id="crumbAppName">加载中…</span>
+      </div>
+      <div class="header-right">
+        <button type="button" class="btn-outline-sm" id="copyPageUrlBtn">📋 发给电脑</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="appDetailRoot">
+    <!-- 首屏：大图标 + 大标题 + 下载/打开主舱 -->
+    <section class="app-hero-section">
+      <div class="container">
+        <div class="app-hero-top">
+          <div id="appIconWrap" class="app-icon-slot"></div>
+          <div class="app-hero-copy">
+            <div class="hero-badges-line" id="appBadgesLine"></div>
+            <h1 class="app-hero-title" id="appTitle">正在加载软件信息…</h1>
+            <p class="app-hero-subtitle" id="appSubtitle"></p>
+            <div class="app-dev-row" id="appDevRow"></div>
+          </div>
+        </div>
+
+        <!-- 智能分发舱（自动适配 github-release / local-file / web-app） -->
+        <div class="dist-dock" id="distDock">
+          <div class="loading-box">正在加载最新版下载地址…</div>
+        </div>
+
+        <!-- 核心亮点条 -->
+        <div class="highlights-grid" id="highlightsGrid" hidden></div>
+      </div>
+    </section>
+
+    <!-- 宽屏大画幅媒体展台（视频 / 海报 / 实机截图，有配置则显示） -->
+    <section class="detail-section" id="mediaSection" hidden>
+      <div class="container">
+        <div class="section-bar">
+          <span class="title-bar" aria-hidden="true"></span>
+          <h2>演示视频与实机预览</h2>
+          <div class="media-tabs" id="mediaTabs"></div>
+        </div>
+        <div class="media-stage" id="mediaStage"></div>
+      </div>
+    </section>
+
+    <!-- 大白话上手步骤（有配置则显示） -->
+    <section class="detail-section section-tinted" id="stepsSection" hidden>
+      <div class="container">
+        <div class="section-bar">
+          <span class="title-bar" aria-hidden="true"></span>
+          <h2>快速上手步骤</h2>
+        </div>
+        <div class="steps-grid" id="stepsGrid"></div>
+      </div>
+    </section>
+
+    <!-- 可选：Windows / macOS 首次打开图形放行指南 -->
+    <section class="detail-section" id="unblockSection" hidden>
+      <div class="container">
+        <div class="section-bar">
+          <span class="title-bar bar-red" aria-hidden="true"></span>
+          <h2>首次打开被系统拦截？30 秒图形放行教程</h2>
+        </div>
+        <p class="unblock-lead">
+          <strong>请放心，并非病毒或文件损坏。</strong>校内自研开源软件未购买商业付费代码签名，系统首次运行会例行提示，按下面操作放行 <strong>1 次</strong>，以后双击永久秒开。
+        </p>
+
+        <div class="unblock-tabs" id="unblockTabs">
+          <button type="button" class="ub-tab is-active" data-ub="windows">🪟 Windows 放行（点 2 下）</button>
+          <button type="button" class="ub-tab" data-ub="macos">🍎 macOS 放行（3 步 · 含 M1~M5）</button>
+        </div>
+
+        <div class="ub-panel" data-ub-panel="windows">
+          <div class="ub-grid-2">
+            <article class="ub-card">
+              <span class="ub-pill red">第 1 步</span>
+              <h3>弹出蓝色拦截窗，点「更多信息」</h3>
+              <p>双击安装包弹出蓝色「Windows 已保护你的电脑」时，<strong>别点不运行</strong>，点击偏左带下划线的 <strong>「更多信息」</strong>。</p>
+              <div class="win-mock">
+                <div class="win-mock-bar">Microsoft Defender SmartScreen</div>
+                <div class="win-mock-body">
+                  <strong>Windows 已保护你的电脑</strong>
+                  <p>Microsoft Defender SmartScreen 阻止了无法识别的应用启动。</p>
+                  <button type="button" class="win-more-link" id="tplWinMoreBtn">更多信息 ← 点这里</button>
+                  <div class="win-more-info" id="tplWinExpanded" hidden>发布者：未知发布者（校内开源软件）</div>
+                </div>
+                <div class="win-mock-foot">
+                  <button type="button" class="win-run-btn" id="tplWinRunBtn" hidden>仍要运行</button>
+                  <span class="win-no-btn">不运行</span>
+                </div>
+              </div>
+            </article>
+            <article class="ub-card">
+              <span class="ub-pill green">第 2 步</span>
+              <h3>展开后点击右下角「仍要运行」</h3>
+              <p>展开窗口底部会出现 <strong>「仍要运行」</strong> 按钮，点击后程序立即启动，以后在这台电脑上不再拦截。</p>
+              <div class="win-mock">
+                <div class="win-mock-bar">Microsoft Defender SmartScreen</div>
+                <div class="win-mock-body">
+                  <strong>Windows 已保护你的电脑</strong>
+                  <div class="win-more-info">应用：校内自研软件安装包<br/>发布者：未知发布者</div>
+                </div>
+                <div class="win-mock-foot">
+                  <span class="win-run-btn is-hl">仍要运行 ← 再点这里</span>
+                  <span class="win-no-btn">不运行</span>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <div class="ub-panel" data-ub-panel="macos" hidden>
+          <div class="ub-grid-3">
+            <article class="ub-card">
+              <span class="ub-pill red">第 1 步</span>
+              <h3>先拖入「应用程序」，弹窗点「完成」</h3>
+              <p>双击 <code>.dmg</code> 把图标拖入「应用程序」再打开。首次提示无法验证开发者时，<strong>千万别点「移到废纸篓」</strong>，点 <strong>「完成」</strong>（老系统点「好」）。</p>
+            </article>
+            <article class="ub-card">
+              <span class="ub-pill blue">第 2 步</span>
+              <h3>系统设置 → 隐私与安全性 → 仍要打开</h3>
+              <p>点击左上角 <strong> → 系统设置 → 隐私与安全性</strong>，右侧滚到最底部「安全性」区域，找到拦截提示并点击 <strong>「仍要打开」</strong>。</p>
+            </article>
+            <article class="ub-card">
+              <span class="ub-pill green">第 3 步</span>
+              <h3>验证指纹或开机密码，永久放行</h3>
+              <p>在二次确认弹窗点「仍要打开」并验证指纹/密码即可启动。熟悉终端也可用命令：
+                <code id="tplMacCli">xattr -cr /Applications/App.app</code>
+              </p>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 30 秒真实使用反馈 -->
+    <section class="detail-section section-tinted" id="feedbackSection">
+      <div class="container">
+        <div class="feedback-box">
+          <div class="fb-head">
+            <div>
+              <h2>30 秒真实使用反馈</h2>
+              <p>遇到识别/运行问题或有好点子？直接提交给教育技术与信息中心和开发团队，免登录、不上传个人文件。</p>
+            </div>
+            <div class="fb-stats-pill" id="fbStatsPill">已收 0 条反馈</div>
+          </div>
+
+          <form id="tplFeedbackForm" class="fb-form" novalidate>
+            <div class="fb-sentiments">
+              <label><input type="radio" name="sentiment" value="love" checked /><span>👍 很好用</span></label>
+              <label><input type="radio" name="sentiment" value="okay" /><span>🤔 基本能用</span></label>
+              <label><input type="radio" name="sentiment" value="bug" /><span>🐛 遇到问题</span></label>
+              <label><input type="radio" name="sentiment" value="idea" /><span>💡 提个建议</span></label>
+            </div>
+            <textarea id="tplFbComment" rows="3" maxlength="1200" placeholder="说说您的真实体验、遇到的问题或希望新增的功能…"></textarea>
+            <div class="fb-row-3">
+              <select id="tplFbOs">
+                <option value="Windows 11 / 10">Windows 电脑</option>
+                <option value="macOS (Apple 芯片)">Mac (M1~M5)</option>
+                <option value="macOS (Intel)">Mac (Intel)</option>
+                <option value="浏览器 / 手机">浏览器 / 手机</option>
+              </select>
+              <input id="tplFbDept" type="text" maxlength="60" placeholder="部门 / 系部 / 班级（选填）" />
+              <input id="tplFbContact" type="text" maxlength="60" placeholder="微信 / 电话（选填，方便回访）" />
+            </div>
+            <div class="fb-submit-bar">
+              <button type="submit" class="btn-submit-blue" id="tplFbSubmitBtn">提交真实反馈</button>
+              <span class="fb-msg" id="tplFbMsg"></span>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="detail-footer">
+    <div class="footer-red-line" aria-hidden="true"></div>
+    <div class="container footer-inner">
+      <div class="disclaimer-note" id="appDisclaimer"></div>
+      <div class="footer-bottom">
+        <span>黔东南理工职业学院 · 教育技术与信息中心认证发布</span>
+        <a href="/">← 返回 apps.qdnpc.edu.cn 应用软件共创平台</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- 灯箱放大 -->
+  <div class="lightbox" id="tplLightbox" hidden>
+    <div class="lightbox-bg" id="tplLbBg"></div>
+    <div class="lightbox-panel">
+      <button type="button" class="lightbox-close" id="tplLbClose">✕ 关闭</button>
+      <img id="tplLbImg" alt="放大预览" />
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap"></div>
+
+  <script src="/app.js?v=2"></script>
+</body>
+</html>

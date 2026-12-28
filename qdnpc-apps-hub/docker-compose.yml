@@ -1,0 +1,36 @@
+services:
+  qdnpc-apps-hub:
+    build: .
+    image: qdnpc-apps-hub:latest
+    container_name: qdnpc-apps-hub
+    restart: unless-stopped
+    ports:
+      - "${HOST_PORT:-8790}:8790"
+    env_file:
+      - .env
+    environment:
+      - TZ=Asia/Shanghai
+      - HOST=0.0.0.0
+      - PORT=8790
+      - TRUST_PROXY=${TRUST_PROXY:-false}
+      - SYNC_INTERVAL_MINUTES=${SYNC_INTERVAL_MINUTES:-15}
+      - SYNC_ON_STARTUP=${SYNC_ON_STARTUP:-true}
+      - KEEP_RELEASES=${KEEP_RELEASES:-1}
+      - HTTP_PROXY=${HTTP_PROXY:-}
+      - HTTPS_PROXY=${HTTPS_PROXY:-}
+      - NO_PROXY=${NO_PROXY:-localhost,127.0.0.1}
+    volumes:
+      # 持久化软件清单、上传图标/安装包、教职工反馈 CSV 与各软件镜像安装包
+      - ./data:/app/data
+      - ./downloads:/app/downloads
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8790/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

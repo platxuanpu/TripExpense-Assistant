@@ -1,4 +1,4 @@
-name: Build & Release (macOS / Windows)
+name: Build & Release (macOS / Windows / Campus Hub)
 
 on:
   push:
@@ -23,6 +23,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - name: 校验校内共创平台 (qdnpc-apps-hub) 合规与全链路测试
+        run: |
+          npm run hub:check
+          npm run hub:test
 
   build-mac:
     name: 构建 macOS (arm64 + x64)
@@ -64,8 +68,47 @@ jobs:
           path: release/*.exe
           if-no-files-found: error
 
+  build-apps-hub:
+    name: 校验与打包校内应用软件共创平台 (apps.qdnpc.edu.cn)
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: 校验平台版本/截图同步与防误识别规则
+        run: npm run hub:check
+      - name: 校验平台全部 JS/MJS 语法
+        shell: bash
+        run: |
+          shopt -s nullglob
+          for f in qdnpc-apps-hub/server/*.mjs qdnpc-apps-hub/public/*.js qdnpc-apps-hub/public/custom/trip-expense/*.js qdnpc-apps-hub/scripts/*.mjs qdnpc-apps-hub/test/*.mjs scripts/sync-hub-tripexpense.mjs; do
+            node --check "$f"
+          done
+      - name: 运行校内共创平台全链路测试（发布门禁）
+        run: npm run hub:test
+      - name: 打包校内共创平台 Docker Compose 一键部署包 (.tar.gz + .zip + SHA256SUMS)
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            export HUB_RELEASE_VERSION="${GITHUB_REF_NAME#v}"
+            node qdnpc-apps-hub/scripts/package-deploy.mjs --check
+          else
+            node qdnpc-apps-hub/scripts/package-deploy.mjs --follow-root --check
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apps-hub-package
+          path: |
+            release/qdnpc-apps-hub-docker-v*.tar.gz
+            release/qdnpc-apps-hub-docker-v*.zip
+            release/qdnpc-apps-hub-docker-v*-SHA256SUMS.txt
+          if-no-files-found: error
+
   build-campus-portal:
-    name: 校验与打包校内发布页 (Docker 部署包)
+    name: 校验与打包旧版单应用发布页 (Legacy Docker 部署包)
     needs: test
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
@@ -77,13 +120,15 @@ jobs:
       - name: 校验校内发布页元数据与仓库地址一致性
         run: node scripts/sync-campus-portal.mjs --check
       - name: 校验校内发布页 JS/MJS 语法
+        shell: bash
         run: |
+          shopt -s nullglob
           for f in campus-portal/server/*.mjs campus-portal/public/*.js campus-portal/scripts/*.mjs campus-portal/test/*.mjs scripts/sync-campus-portal.mjs scripts/pack-campus-portal.mjs; do
             node --check "$f"
           done
       - name: 运行校内发布页全链路测试
         run: npm --prefix campus-portal test
-      - name: 打包校内发布页 Docker Compose 部署包 (.tar.gz)
+      - name: 打包旧版单应用发布页 Docker Compose 部署包 (.tar.gz)
         run: node scripts/pack-campus-portal.mjs --check
       - uses: actions/upload-artifact@v4
         with:
@@ -93,7 +138,7 @@ jobs:
 
   publish-release:
     name: 发布 GitHub Release
-    needs: [build-mac, build-win, build-campus-portal]
+    needs: [build-mac, build-win, build-apps-hub, build-campus-portal]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -106,7 +151,12 @@ jobs:
         shell: bash
         run: |
           cd artifacts
-          for f in macos-installers/*.dmg windows-installers/*.exe campus-portal-package/*.tar.gz; do
+          for f in \
+            macos-installers/*.dmg \
+            windows-installers/*.exe \
+            apps-hub-package/qdnpc-apps-hub-docker-v*.tar.gz \
+            apps-hub-package/qdnpc-apps-hub-docker-v*.zip \
+            campus-portal-package/*.tar.gz; do
             sum=$(sha256sum "$f" | awk '{print $1}')
             echo "$sum  $(basename "$f")"
           done > SHA256SUMS.txt
@@ -124,28 +174,56 @@ jobs:
 
             ---
 
-            ### 🚀 校内发布页一键部署包（`tripexpense-campus-portal-docker-${{ github.ref_name }}.tar.gz`）
-            供学校信息中心/部门技术员 **3 分钟部署校内高速下载与推广站**（每 15 分钟自动从本仓库同步最新 4 端安装包并校验 SHA-256）：
+            ### 🏫 校内自研软件共创平台（apps.qdnpc.edu.cn）一键部署包与升级指引
+            学院正式定稿的校内自研软件发布与管理平台（内置「出差报销助手」专属定制单页、多软件上架后台、师生反馈收集与 GitHub 自动镜像引擎）：
+
+            - **一键部署包下载**（二选一，Linux 服务器推荐 `.tar.gz`）：
+              - `qdnpc-apps-hub-docker-${{ github.ref_name }}.tar.gz`
+              - `qdnpc-apps-hub-docker-${{ github.ref_name }}.zip`
+              - 独立完整性校验文件：`qdnpc-apps-hub-docker-${{ github.ref_name }}-SHA256SUMS.txt`
+            - **首次部署（3 步极速上线）**：
+              ```bash
+              sudo mkdir -p /opt
+              sudo tar -xzf qdnpc-apps-hub-docker-${{ github.ref_name }}.tar.gz -C /opt
+              cd /opt/qdnpc-apps-hub
+              cp .env.example .env && vim .env   # 按需配置端口、域名、TRUST_PROXY 与 GITHUB_TOKEN
+              chmod +x deploy.sh && ./deploy.sh
+              ```
+              完整部署与 Nginx HTTPS 接入说明见压缩包内 `DEPLOY.md` 或仓库 [qdnpc-apps-hub/DEPLOY.md](https://github.com/platxuanpu/TripExpense-Assistant/blob/main/qdnpc-apps-hub/DEPLOY.md)。
+            - **已部署服务器无损升级（保留 `data/`、`.env`、`downloads/` 全部历史数据）**：
+              ```bash
+              rm -rf /tmp/qdnpc-apps-hub-upgrade && mkdir -p /tmp/qdnpc-apps-hub-upgrade
+              tar -xzf qdnpc-apps-hub-docker-${{ github.ref_name }}.tar.gz -C /tmp/qdnpc-apps-hub-upgrade
+              rsync -av --delete --exclude='.env' --exclude='data/' --exclude='downloads/' \
+                /tmp/qdnpc-apps-hub-upgrade/qdnpc-apps-hub/ /opt/qdnpc-apps-hub/
+              cd /opt/qdnpc-apps-hub && chmod +x deploy.sh && docker compose up -d --build
+              rm -rf /tmp/qdnpc-apps-hub-upgrade
+              ```
+            - **自动镜像与实时同步说明**：平台已内置 GitHub Releases 自动镜像引擎，每 **15 分钟**自动检测并拉取本 Release 最新桌面端安装包（严格执行 `SHA256SUMS.txt` 校验并自动排除部署包自身）；如需发版秒级同步，在 `.env` 配置 `GITHUB_WEBHOOK_SECRET` 并在 GitHub 仓库绑定 `/api/webhook/github` 即可。
+
+            ---
+
+            <details>
+            <summary>📦 兼容保留：旧版单应用独立发布页部署包（<code>tripexpense-campus-portal-docker-${{ github.ref_name }}.tar.gz</code>，新部署请优先使用上方共创平台）</summary>
 
             ```bash
-            # 1. 上传并解压到 Linux 服务器（需已安装 Docker 与 Docker Compose）
             sudo mkdir -p /opt
             sudo tar -xzf tripexpense-campus-portal-docker-${{ github.ref_name }}.tar.gz -C /opt
             cd /opt/tripexpense-campus-portal
-
-            # 2. （可选）按需修改 .env（接 Nginx 反代时设 HOST_BIND=127.0.0.1、TRUST_PROXY=true、USE_NGINX_DOWNLOADS_BEACON=true）
             cp .env.example .env && vim .env
-
-            # 3. 一键构建启动（默认监听 8787 端口，自动生成管理员口令并后台同步安装包）
             chmod +x deploy.sh && ./deploy.sh
             ```
 
-            - 常用运维：`./deploy.sh status`（状态）｜`./deploy.sh logs`（同步日志）｜`./deploy.sh sync`（立即同步）｜`./deploy.sh stats`（下载与反馈统计）｜`./deploy.sh export-feedback`（导出反馈 CSV）｜`./deploy.sh stop`（停止）
-            - 完整配置（Nginx HTTPS、独立挂载卷无损升级、无 Docker 裸机部署与 FAQ）见压缩包内自带的 `DEPLOY.md` 或仓库 [campus-portal/DEPLOY.md](https://github.com/platxuanpu/TripExpense-Assistant/blob/main/campus-portal/DEPLOY.md)。
+            详见 [campus-portal/DEPLOY.md](https://github.com/platxuanpu/TripExpense-Assistant/blob/main/campus-portal/DEPLOY.md)。
+
+            </details>
 
             ---
           files: |
             artifacts/macos-installers/*.dmg
             artifacts/windows-installers/*.exe
+            artifacts/apps-hub-package/qdnpc-apps-hub-docker-v*.tar.gz
+            artifacts/apps-hub-package/qdnpc-apps-hub-docker-v*.zip
+            artifacts/apps-hub-package/qdnpc-apps-hub-docker-v*-SHA256SUMS.txt
             artifacts/campus-portal-package/*.tar.gz
             artifacts/SHA256SUMS.txt

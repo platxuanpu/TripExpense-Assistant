@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="hubBg" x1="32" y1="24" x2="480" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#378CDA"/>
+      <stop offset="50%" stop-color="#0A62C4"/>
+      <stop offset="100%" stop-color="#00449E"/>
+    </linearGradient>
+    <linearGradient id="goldDot" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFD266"/>
+      <stop offset="100%" stop-color="#FDA42F"/>
+    </linearGradient>
+  </defs>
+  <rect x="24" y="24" width="464" height="464" rx="112" fill="url(#hubBg)"/>
+  <rect x="28" y="28" width="456" height="456" rx="108" fill="none" stroke="#ffffff" stroke-opacity="0.28" stroke-width="4"/>
+  <!-- 2x2 现代应用矩阵（右上角用学校暖橙金点缀体现创新感） -->
+  <rect x="116" y="116" width="124" height="124" rx="34" fill="#ffffff"/>
+  <rect x="272" y="116" width="124" height="124" rx="34" fill="url(#goldDot)"/>
+  <rect x="116" y="272" width="124" height="124" rx="34" fill="#ffffff" fill-opacity="0.88"/>
+  <rect x="272" y="272" width="124" height="124" rx="34" fill="#ffffff"/>
+  <!-- 中心认证对勾微徽 -->
+  <circle cx="256" cy="256" r="56" fill="#00449E" stroke="#ffffff" stroke-width="10"/>
+  <path d="M 232 256 L 249 273 L 282 238" fill="none" stroke="#ffffff" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

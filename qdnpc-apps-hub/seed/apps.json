@@ -1,0 +1,94 @@
+[
+  {
+    "id": "trip-expense",
+    "name": "出差报销助手",
+    "enName": "TripExpense Assistant",
+    "subtitle": "把杂乱发票、12306 压缩包与出差通知一把拖进来，3 分钟自动核对完毕，一键打印 5 套标准报销单据。",
+    "category": "office",
+    "developer": "教育技术与信息中心",
+    "certification": "official",
+    "status": "published",
+    "featured": true,
+    "sortOrder": 10,
+    "badges": ["纯本机离线", "MIT 开源", "46号文内置"],
+    "platforms": ["windows", "macos"],
+    "iconUrl": "/custom/trip-expense/favicon.svg",
+    "pageMode": "custom",
+    "customEntry": "/custom/trip-expense/",
+    "themeColor": "#0A62C4",
+    "distribution": {
+      "type": "github-release",
+      "github": {
+        "owner": "platxuanpu",
+        "repo": "TripExpense-Assistant",
+        "keepReleases": 1,
+        "syncIntervalMinutes": 15,
+        "excludePatterns": ["campus-portal-docker", "qdnpc-apps-hub-docker", "\\.blockmap$"],
+        "assetRules": [
+          {
+            "match": "win-setup\\.exe$",
+            "platform": "win-setup",
+            "os": "windows",
+            "label": "标准安装版（推荐）",
+            "shortLabel": "Win 安装版",
+            "desc": "向导安装，桌面自动创建「出差报销助手 (QDNPC)」快捷方式",
+            "priority": 1
+          },
+          {
+            "match": "win-portable\\.exe$",
+            "platform": "win-portable",
+            "os": "windows",
+            "label": "绿色免安装版",
+            "shortLabel": "Win 绿色版",
+            "desc": "单文件免安装，下载后双击直接打开（适合公用电脑）",
+            "priority": 2
+          },
+          {
+            "match": "mac-arm64\\.dmg$",
+            "platform": "mac-arm64",
+            "os": "macos",
+            "label": "Apple 芯片版（M1~M5）",
+            "shortLabel": "Mac M1~M5",
+            "desc": "适用新款 Apple 芯片 Mac，打开后拖入「应用程序」即可",
+            "priority": 1
+          },
+          {
+            "match": "mac-x64\\.dmg$",
+            "platform": "mac-x64",
+            "os": "macos",
+            "label": "Intel 芯片版",
+            "shortLabel": "Mac Intel",
+            "desc": "适用 2020 年及以前 Intel 处理器旧款 Mac",
+            "priority": 2
+          }
+        ]
+      }
+    },
+    "media": {
+      "videoUrl": "/custom/trip-expense/media/guide.mp4",
+      "videoCoverUrl": "/custom/trip-expense/media/video-cover.jpg",
+      "posterUrl": "/custom/trip-expense/media/poster.png",
+      "screenshotUrl": "/custom/trip-expense/media/screenshot.png"
+    },
+    "highlights": [
+      "内置黔东南财行〔2024〕46 号文全国 96 城淡旺季住宿限额",
+      "支持 PDF / OFD / 12306 ZIP / 截图 / 老版 Word 整夹拖入离线识别",
+      "自动查重防重报、拦截废票、带学生自动分流、财务退单 10 秒重出",
+      "纯本机离线运行，不发起网络请求，支持公用电脑无痕清空"
+    ],
+    "steps": [
+      { "title": "填三项就行", "desc": "填出差人、部门、职级并记住常用信息；日期、地点、事由留空由票据自动推断。" },
+      { "title": "票据整夹一把拖", "desc": "将票据文件夹、12306 压缩包、出差通知全部拖入中间区域，黄色项点原票核对。" },
+      { "title": "亮绿灯一键打印", "desc": "顶部绿色校验通过后，一键批量导出 5 套标准报销单据 PDF 与原票归档包。" }
+    ],
+    "unblockGuide": {
+      "enabled": true,
+      "windows": true,
+      "macos": true,
+      "macAppName": "QDNPC-TripExpense.app"
+    },
+    "disclaimer": "本工具为校内公益开源辅助软件（MIT 协议），仅提供票据识别、费用核算参考与单据排版。交单前请务必核对原票信息，最终报销口径与金额以学院财务处审核为准；软件纯本机离线运行，请自行妥善保管原始票据与本地数据。",
+    "createdAt": "2026-12-26T00:00:00.000Z",
+    "updatedAt": "2026-12-28T00:00:00.000Z"
+  }
+]

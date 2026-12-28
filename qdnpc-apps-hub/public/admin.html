@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>管理控制台 · 应用软件共创平台</title>
+  <link rel="icon" href="/assets/school-emblem.png" type="image/png" />
+  <link rel="stylesheet" href="/admin.css?v=3" />
+</head>
+<body>
+  <div class="top-brand-stripe" aria-hidden="true"></div>
+
+  <!-- 登录门禁 -->
+  <div class="login-gate" id="loginGate">
+    <div class="login-card">
+      <img src="/assets/school-emblem.png" alt="黔东南理工职业学院校徽" width="68" height="68" class="login-logo" />
+      <h1>应用软件共创平台 · 管理后台</h1>
+      <p>仅限平台授权管理员访问，请输入管理凭证登录</p>
+      <form id="loginForm" class="login-form">
+        <input
+          type="password"
+          id="adminTokenInput"
+          placeholder="请输入管理员口令"
+          autocomplete="current-password"
+          required
+        />
+        <button type="submit" class="btn-blue-lg" id="loginSubmitBtn">验证并登录</button>
+      </form>
+      <div class="login-error" id="loginError" hidden></div>
+      <a href="/" class="login-back-link">← 返回应用软件共创平台首页</a>
+    </div>
+  </div>
+
+  <!-- 后台主工作区 -->
+  <div class="admin-app" id="adminApp" hidden>
+    <header class="admin-header">
+      <div class="container header-inner">
+        <div class="header-left">
+          <img src="/assets/school-emblem.png" alt="校徽" width="40" height="40" />
+          <div>
+            <strong>apps.qdnpc.edu.cn · 管理后台</strong>
+            <span>黔东南理工职业学院 · 教育技术与信息中心</span>
+          </div>
+        </div>
+        <div class="header-actions">
+          <a href="/" target="_blank" class="btn-outline">前台首页 ↗</a>
+          <button type="button" class="btn-outline" id="exportConfigBtn">💾 导出配置</button>
+          <button type="button" class="btn-outline" id="syncAllBtn">🔄 全部同步</button>
+          <button type="button" class="btn-blue" id="createAppBtn">➕ 上架新软件</button>
+          <button type="button" class="btn-text-danger" id="logoutBtn">退出</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container admin-main">
+      <!-- 汇总指标卡 -->
+      <section class="stats-grid">
+        <div class="stat-card">
+          <span>已上架 / 总软件数</span>
+          <strong id="stAppsCount">0 / 0</strong>
+        </div>
+        <div class="stat-card">
+          <span>全站累计下载/打开</span>
+          <strong id="stDownloadsTotal">0</strong>
+        </div>
+        <div class="stat-card">
+          <span>累计真实反馈</span>
+          <strong id="stFeedbackTotal">0</strong>
+        </div>
+        <div class="stat-card">
+          <span>近 7 天新增反馈</span>
+          <strong id="stFeedbackRecent">0</strong>
+        </div>
+      </section>
+
+      <!-- 主功能页签 -->
+      <div class="admin-tabs">
+        <button type="button" class="a-tab is-active" data-atab="apps">📦 软件列表与同步管理</button>
+        <button type="button" class="a-tab" data-atab="feedback">💬 真实反馈查看与导出</button>
+      </div>
+
+      <!-- Tab 1：软件列表 -->
+      <section class="tab-panel" data-apanel="apps">
+        <div class="admin-apps-list" id="adminAppsList"></div>
+        <nav class="admin-pagination" id="adminAppsPagination" aria-label="后台软件列表分页" hidden></nav>
+      </section>
+
+      <!-- Tab 2：真实反馈列表 -->
+      <section class="tab-panel" data-apanel="feedback" hidden>
+        <div class="fb-toolbar">
+          <div class="fb-filter-group">
+            <label for="fbAppFilter">按软件筛选：</label>
+            <select id="fbAppFilter">
+              <option value="">全部软件</option>
+            </select>
+            <button type="button" class="btn-outline" id="refreshFbBtn">刷新</button>
+          </div>
+          <button type="button" class="btn-green" id="exportFbCsvBtn">📥 导出 Excel CSV 表格</button>
+        </div>
+        <div class="fb-table-wrap">
+          <table class="fb-table">
+            <thead>
+              <tr>
+                <th>时间</th>
+                <th>所属软件</th>
+                <th>感受与系统</th>
+                <th>部门 / 联系</th>
+                <th>详细反馈内容</th>
+              </tr>
+            </thead>
+            <tbody id="fbTableBody">
+              <tr><td colspan="5" class="empty-cell">暂无反馈记录</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 新增 / 编辑软件弹窗表单 -->
+  <div class="modal-overlay" id="appEditorModal" hidden>
+    <div class="modal-backdrop" id="editorBackdrop"></div>
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h2 id="editorTitle">上架新软件</h2>
+        <button type="button" class="modal-close" id="editorCloseBtn">✕</button>
+      </div>
+      <form id="appEditorForm" class="editor-form">
+        <input type="hidden" id="edIsEdit" value="0" />
+
+        <div class="form-section-title">1. 基本展示信息</div>
+        <div class="grid-2">
+          <label class="field">
+            <span>软件 ID（URL 标识，新增后不可改）*</span>
+            <input type="text" id="edId" required pattern="[a-z0-9][a-z0-9-]{1,47}" placeholder="如：lab-helper（小写字母/数字/连字符）" />
+          </label>
+          <label class="field">
+            <span>软件名称 *</span>
+            <input type="text" id="edName" required placeholder="如：实训室预约助手" />
+          </label>
+        </div>
+
+        <label class="field">
+          <span>一句话大白话简介 *</span>
+          <input type="text" id="edSubtitle" required placeholder="说清楚这款软件解决什么痛点（首页大图标卡片直接展示）" />
+        </label>
+
+        <div class="grid-3">
+          <label class="field">
+            <span>分类</span>
+            <select id="edCategory">
+              <option value="office">办公财务</option>
+              <option value="teaching">教学教务</option>
+              <option value="research">科研实训</option>
+              <option value="tools">效率工具</option>
+              <option value="student">校园生活</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>研发单位 / 作者 *</span>
+            <input type="text" id="edDeveloper" required placeholder="如：教育技术与信息中心 / 信息工程系张三" />
+          </label>
+          <label class="field">
+            <span>认证标识</span>
+            <select id="edCertification">
+              <option value="official">教育技术与信息中心自研</option>
+              <option value="certified">师生共创 · 官方认证</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="grid-4">
+          <label class="field">
+            <span>上架状态</span>
+            <select id="edStatus">
+              <option value="published">已上架（前台可见）</option>
+              <option value="draft">草稿（暂不公开）</option>
+              <option value="archived">已下架归档</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>详情页模式</span>
+            <select id="edPageMode">
+              <option value="template">标准化高颜值模板（推荐）</option>
+              <option value="custom">独立定制单页</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>排序权重（越小越靠前）</span>
+            <input type="number" id="edSortOrder" value="50" min="1" max="9999" />
+          </label>
+          <label class="field">
+            <span>主题色</span>
+            <input type="color" id="edThemeColor" value="#0a62c4" class="color-input" />
+          </label>
+        </div>
+
+        <div class="grid-2">
+          <label class="field">
+            <span>特性小标签（逗号分隔，最多 6 个）</span>
+            <input type="text" id="edBadges" placeholder="如：纯离线, MIT 开源, 校内免费" />
+          </label>
+          <div class="field">
+            <span>适用平台</span>
+            <div class="checkbox-row" id="edPlatforms">
+              <label><input type="checkbox" value="windows" checked /> Windows</label>
+              <label><input type="checkbox" value="macos" /> macOS</label>
+              <label><input type="checkbox" value="linux" /> Linux</label>
+              <label><input type="checkbox" value="web" /> Web</label>
+              <label><input type="checkbox" value="android" /> Android</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="checkbox-row">
+          <label><input type="checkbox" id="edFeatured" /> 设为首页顶部「推荐」展示卡</label>
+          <label><input type="checkbox" id="edUnblockEnabled" checked /> 详情页显示 Win / Mac 首次打开图形放行教程</label>
+        </div>
+
+        <div class="form-section-title">2. 大图标与宣传截图（支持直接上传或填 URL）</div>
+        <div class="grid-2">
+          <div class="field">
+            <span>大图标 URL（推荐 512×512 SVG / PNG）</span>
+            <div class="upload-row">
+              <input type="text" id="edIconUrl" placeholder="/uploads/... 或留空自动生成首字图标" />
+              <label class="btn-upload">
+                上传图标
+                <input type="file" id="edIconFile" accept=".svg,.png,.jpg,.jpeg,.webp" hidden />
+              </label>
+            </div>
+          </div>
+          <div class="field">
+            <span>实机界面截图 URL（选填）</span>
+            <div class="upload-row">
+              <input type="text" id="edScreenshotUrl" placeholder="/uploads/... 或外部图片链接" />
+              <label class="btn-upload">
+                上传截图
+                <input type="file" id="edScreenshotFile" accept=".png,.jpg,.jpeg,.webp" hidden />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-section-title">3. 分发方式与下载配置</div>
+        <div class="dist-type-row">
+          <label><input type="radio" name="edDistType" value="github-release" checked /> 🐙 GitHub 开源自动定时镜像</label>
+          <label><input type="radio" name="edDistType" value="local-file" /> 📦 校内本地安装包上传</label>
+          <label><input type="radio" name="edDistType" value="web-app" /> 🌐 校内 Web 在线工具</label>
+        </div>
+
+        <!-- GitHub 配置块 -->
+        <div class="dist-subbox" id="distBoxGithub">
+          <div class="grid-2">
+            <label class="field">
+              <span>GitHub 拥有者（owner）*</span>
+              <input type="text" id="edGhOwner" placeholder="如：platxuanpu" />
+            </label>
+            <label class="field">
+              <span>GitHub 仓库名（repo）*</span>
+              <input type="text" id="edGhRepo" placeholder="如：TripExpense-Assistant" />
+            </label>
+          </div>
+          <div class="grid-3">
+            <label class="field">
+              <span>本地保留版本数</span>
+              <input type="number" id="edGhKeep" value="1" min="1" max="5" />
+            </label>
+            <label class="field">
+              <span>同步周期（分钟）</span>
+              <input type="number" id="edGhInterval" value="15" min="0" max="1440" />
+            </label>
+            <label class="field">
+              <span>排除资产关键词（逗号分隔）</span>
+              <input type="text" id="edGhExclude" placeholder="如：campus-portal-docker" />
+            </label>
+          </div>
+          <div class="hint-note">💡 平台会自动识别常见 Windows (.exe/.msi)、macOS (.dmg)、Linux (.AppImage/.deb) 与 Android (.apk) 安装包并强校验 SHA256SUMS.txt。</div>
+        </div>
+
+        <!-- 本地上传安装包块 -->
+        <div class="dist-subbox" id="distBoxLocal" hidden>
+          <div class="grid-2">
+            <label class="field">
+              <span>当前版本号</span>
+              <input type="text" id="edLocalVersion" value="v1.0.0" placeholder="如：v1.0.0" />
+            </label>
+            <div class="field">
+              <span>上传校内安装包（自动计算 SHA-256）</span>
+              <div class="upload-row">
+                <select id="edLocalOs">
+                  <option value="windows">Windows</option>
+                  <option value="macos">macOS</option>
+                  <option value="linux">Linux</option>
+                  <option value="android">Android</option>
+                </select>
+                <label class="btn-upload">
+                  选择并上传安装包
+                  <input type="file" id="edLocalPkgFile" accept=".exe,.msi,.dmg,.pkg,.zip,.apk,.deb,.AppImage" hidden />
+                </label>
+              </div>
+            </div>
+          </div>
+          <div class="local-files-list" id="edLocalFilesList">暂未上传本地安装包</div>
+        </div>
+
+        <!-- Web 在线工具块 -->
+        <div class="dist-subbox" id="distBoxWeb" hidden>
+          <div class="grid-2">
+            <label class="field">
+              <span>在线访问地址（entryUrl）*</span>
+              <input type="text" id="edWebUrl" placeholder="如：https://tool.qdnpc.edu.cn" />
+            </label>
+            <label class="field">
+              <span>按钮文案</span>
+              <input type="text" id="edWebBtnText" value="立即打开使用" />
+            </label>
+          </div>
+          <div class="grid-2">
+            <label class="field">
+              <span>访问网络提示</span>
+              <input type="text" id="edWebHint" value="校园网 / 互联网浏览器直接打开即可使用" />
+            </label>
+            <label class="field">
+              <span>开源仓库链接（选填）</span>
+              <input type="text" id="edWebRepo" placeholder="https://github.com/..." />
+            </label>
+          </div>
+        </div>
+
+        <div class="form-section-title">4. 核心亮点与免责声明（选填）</div>
+        <label class="field">
+          <span>核心亮点（每行一条）</span>
+          <textarea id="edHighlights" rows="3" placeholder="每行写一条亮点，自动渲染在详情页"></textarea>
+        </label>
+        <label class="field">
+          <span>专属免责声明（留空则自动使用平台默认免责声明）</span>
+          <textarea id="edDisclaimer" rows="2" placeholder="例如：本工具仅作辅助参考，最终以相关部门审核为准。"></textarea>
+        </label>
+
+        <div class="editor-footer">
+          <button type="button" class="btn-outline" id="editorCancelBtn">取消</button>
+          <button type="submit" class="btn-blue" id="editorSaveBtn">保存并实时生效</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="adminToast"></div>
+  <script src="/admin.js?v=4"></script>
+</body>
+</html>

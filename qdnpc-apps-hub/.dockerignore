@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+data/
+downloads/
+test/
+scripts/
+deploy/
+deploy.sh
+README.md
+DEPLOY.md

@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0A62C4" />
+  <meta
+    name="description"
+    content="黔东南理工职业学院应用软件共创平台（apps.qdnpc.edu.cn）：由教育技术与信息中心认证发布的校内自研软件与实用工具聚合平台，提供校内高速下载镜像与大白话上手指引。"
+  />
+  <title>应用软件共创平台 · 黔东南理工职业学院 | apps.qdnpc.edu.cn</title>
+  <link rel="icon" href="/assets/school-emblem.png" type="image/png" />
+  <link rel="stylesheet" href="/home.css?v=10" />
+</head>
+<body>
+  <!-- 顶部极细滚动进度线 -->
+  <div class="scroll-progress-track" aria-hidden="true">
+    <div class="scroll-progress-bar" id="scrollProgressBar"></div>
+  </div>
+
+  <!-- 一体化大气学院蓝通栏头部（顶栏与主视觉浑然一体，现代流体光影底纹） -->
+  <div class="grand-header-shell" id="top">
+    <!-- 底纹层 1：现代流体丝绸曲面光带（两侧环抱、居中清透，不遮挡文字） -->
+    <svg class="hero-silk-waves" viewBox="0 0 1440 540" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="silkFoldA" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#60b5ff" stop-opacity="0.22" />
+          <stop offset="48%" stop-color="#1d78e6" stop-opacity="0.09" />
+          <stop offset="100%" stop-color="#02255c" stop-opacity="0" />
+        </linearGradient>
+        <linearGradient id="silkFoldB" x1="100%" y1="0%" x2="10%" y2="100%">
+          <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.24" />
+          <stop offset="52%" stop-color="#2580eb" stop-opacity="0.08" />
+          <stop offset="100%" stop-color="#002b6b" stop-opacity="0" />
+        </linearGradient>
+        <linearGradient id="silkFoldC" x1="50%" y1="100%" x2="50%" y2="0%">
+          <stop offset="0%" stop-color="#93c5fd" stop-opacity="0.16" />
+          <stop offset="55%" stop-color="#3b82f6" stop-opacity="0.05" />
+          <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+        </linearGradient>
+        <linearGradient id="silkEdgeGlow" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#ffffff" stop-opacity="0" />
+          <stop offset="30%" stop-color="#bae6fd" stop-opacity="0.22" />
+          <stop offset="70%" stop-color="#e0f2fe" stop-opacity="0.28" />
+          <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+        </linearGradient>
+      </defs>
+
+      <!-- 大曲面丝绸褶皱 1（左上至右下舒展流动） -->
+      <path
+        d="M-60,90 C220,185 440,35 760,125 C1060,210 1240,70 1500,150 L1500,540 L-60,540 Z"
+        fill="url(#silkFoldA)"
+      />
+      <!-- 大曲面丝绸褶皱 2（右上至左下交叠通透玻璃感） -->
+      <path
+        d="M-60,340 C260,220 520,390 860,270 C1140,170 1300,260 1500,190 L1500,540 L-60,540 Z"
+        fill="url(#silkFoldB)"
+      />
+      <!-- 底部柔和光雾弧面 -->
+      <path
+        d="M-40,470 C360,375 1080,375 1480,470 L1480,540 L-40,540 Z"
+        fill="url(#silkFoldC)"
+      />
+      <!-- 极细丝绸光脊高光（勾勒现代立体层次，不杂乱） -->
+      <path
+        d="M-60,340 C260,220 520,390 860,270 C1140,170 1300,260 1500,190"
+        fill="none"
+        stroke="url(#silkEdgeGlow)"
+        stroke-width="1.2"
+      />
+      <path
+        d="M-40,468 C360,373 1080,373 1480,468"
+        fill="none"
+        stroke="url(#silkEdgeGlow)"
+        stroke-width="1"
+        stroke-opacity="0.7"
+      />
+    </svg>
+
+    <!-- 底纹层 2：克制微点阵（仅边缘淡隐，中心文字区清透纯粹） -->
+    <div class="hero-grid-mesh" aria-hidden="true"></div>
+
+    <!-- 底纹层 3：丝绸级极细微颗粒质感 + 柔光弥散 -->
+    <div class="hero-grain-layer" aria-hidden="true"></div>
+    <div class="hero-ambient" aria-hidden="true">
+      <span class="glow-blob glow-left"></span>
+      <span class="glow-blob glow-right"></span>
+    </div>
+
+    <!-- 大气官方页眉（使用学校官网原版纯白高清 Logo，大尺寸清晰醒目） -->
+    <header class="site-header" id="siteHeader">
+      <div class="container header-inner">
+        <a href="/" class="brand-lockup" aria-label="黔东南理工职业学院应用软件共创平台">
+          <img
+            src="/assets/school-logo-white.png"
+            alt="黔东南理工职业学院"
+            class="school-official-logo"
+          />
+          <span class="brand-sep" aria-hidden="true"></span>
+          <div class="brand-hub-group">
+            <span class="brand-hub-title">应用软件共创平台</span>
+            <span class="brand-hub-domain">apps.qdnpc.edu.cn</span>
+          </div>
+        </a>
+
+        <nav class="header-nav" aria-label="快捷入口">
+          <a href="https://www.qdnpc.edu.cn" target="_blank" rel="noopener noreferrer" class="nav-glass-link">
+            学校官网 ↗
+          </a>
+          <button type="button" class="nav-cta-white" id="openSubmitGuideBtn">
+            软件入驻
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- 宏阔明朗居中主视觉 -->
+    <section class="hero-stage">
+      <div class="container hero-inner">
+        <div class="hero-eyebrow">
+          <span class="eyebrow-main">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            <span>黔东南理工职业学院 · 教育技术与信息中心认证发布</span>
+          </span>
+          <span class="eyebrow-divider" aria-hidden="true">|</span>
+          <span class="eyebrow-count" id="heroCountPill">校内高速镜像</span>
+        </div>
+
+        <h1 class="hero-title">
+          校内自研软件，一站直达
+        </h1>
+
+        <p class="hero-desc" id="heroDesc">
+          <span class="desc-chunk">教育技术与信息中心及校内师生研发</span><span class="desc-sep" aria-hidden="true"> · </span><span class="desc-chunk">校内高速下载镜像</span><span class="desc-sep" aria-hidden="true"> · </span><span class="desc-chunk">图文上手指引</span><span class="desc-sep" aria-hidden="true"> · </span><span class="desc-chunk">开源安全校验</span>
+        </p>
+
+        <!-- 超大号高对比悬浮搜索栏 -->
+        <div class="search-shell">
+          <div class="search-box">
+            <span class="search-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round">
+                <circle cx="11" cy="11" r="7.5" />
+                <path d="M20 20l-3.8-3.8" />
+              </svg>
+            </span>
+            <input
+              type="search"
+              id="appSearchInput"
+              class="search-input"
+              placeholder="搜索软件名称或使用场景（如：出差报销、发票、教学、效率工具）…"
+              autocomplete="off"
+            />
+            <button type="button" class="search-clear-btn" id="searchClearBtn" hidden aria-label="清空搜索">✕</button>
+            <button type="button" class="search-submit-btn" id="searchFocusBtn">搜索</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <main>
+    <!-- 悬浮衔接式分类与来源筛选台（自然承接上方大气蓝头与下方软件广场） -->
+    <div class="filter-dock-wrap">
+      <div class="container">
+        <div class="filter-dock">
+          <div class="seg-track" id="categoryPills" role="tablist" aria-label="软件分类筛选">
+            <button type="button" class="seg-btn is-active" data-cat="all">全部应用</button>
+          </div>
+
+          <div class="source-pills" id="sourcePills" role="group" aria-label="研发来源筛选">
+            <button type="button" class="src-chip is-active" data-cert="all">
+              <span>全部来源</span>
+              <span class="chip-num" data-cert-count="all">0</span>
+            </button>
+            <button type="button" class="src-chip" data-cert="official">
+              <span>信息中心自研</span>
+              <span class="chip-num" data-cert-count="official">0</span>
+            </button>
+            <button type="button" class="src-chip" data-cert="certified">
+              <span>师生共创</span>
+              <span class="chip-num" data-cert-count="certified">0</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 主体：大图标认证软件画廊 ==================== -->
+    <section class="apps-section">
+      <div class="container">
+        <div class="section-meta-bar">
+          <div class="section-meta-left">
+            <h2 class="section-heading" id="sectionHeading">全部应用</h2>
+            <span class="count-pill" id="resultCountBadge">加载中</span>
+            <button type="button" class="inline-reset-btn" id="inlineResetBtn" hidden>重置筛选</button>
+          </div>
+          <span class="section-meta-tip">点击卡片进入专属发布页 · 查看演示与高速下载</span>
+        </div>
+
+        <!-- 推荐软件大画幅展示卡（Spotlight） -->
+        <div id="featuredSpotlightWrap"></div>
+
+        <!-- 现代大图标软件画廊网格 -->
+        <div class="apps-grid" id="appsGrid">
+          <div class="loading-placeholder">正在加载软件清单…</div>
+        </div>
+
+        <!-- 现代化分页栏（超过一页自动显现） -->
+        <nav class="pagination-bar" id="appsPagination" aria-label="软件列表分页" hidden></nav>
+
+        <!-- 空搜索结果 -->
+        <div class="empty-state" id="emptyState" hidden>
+          <div class="empty-icon">🔎</div>
+          <h3>暂未找到匹配的软件</h3>
+          <p>试试更换关键词，或切换回「全部应用」浏览。</p>
+          <button type="button" class="btn-dark-pill" id="resetFilterBtn">查看全部软件</button>
+        </div>
+
+        <!-- 精炼紧凑的一行式校内共创入驻条（绝不喧宾夺主） -->
+        <div class="contribute-strip reveal">
+          <div class="contribute-strip-left">
+            <span class="strip-badge">共创入驻</span>
+            <span class="strip-text">
+              校内老师或同学开发了实用软件/小工具？经<strong>教育技术与信息中心</strong>认证后即可免费上架，享专属发布页与校内高速镜像。
+            </span>
+          </div>
+          <button type="button" class="btn-strip-action" id="bannerSubmitGuideBtn">
+            查看入驻指引 →
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== WorkBuddy 质感极夜海蓝页脚 + 官网细红线 + 官方反白 Logo ==================== -->
+  <footer class="site-footer">
+    <div class="footer-red-line" aria-hidden="true"></div>
+    <div class="footer-texture" aria-hidden="true"></div>
+    <div class="footer-emblem-watermark" aria-hidden="true">
+      <img src="/assets/school-emblem.png" alt="" />
+    </div>
+    <div class="container footer-inner">
+      <div class="footer-top-row">
+        <div class="footer-brand-col">
+          <img
+            src="/assets/school-logo-white.png"
+            alt="黔东南理工职业学院"
+            class="footer-official-logo"
+          />
+          <div class="footer-dept-name">黔东南理工职业学院 · 教育技术与信息中心</div>
+          <div class="footer-address">
+            贵州省凯里市鸭塘街道重兴社区镰刀湾路80号 · 咨询热线：0855-8502268
+          </div>
+        </div>
+
+        <div class="footer-nav-col">
+          <div class="footer-links-row">
+            <a href="https://www.qdnpc.edu.cn" target="_blank" rel="noopener noreferrer">学校官网 ↗</a>
+            <button type="button" class="footer-link-btn" id="footerSubmitGuideBtn">软件入驻指引</button>
+            <a href="/admin">管理员后台</a>
+          </div>
+          <div class="footer-icp-row">
+            <span>黔ICP备2025047895号-1</span>
+            <span>·</span>
+            <span>贵公网安备52260102556662号</span>
+            <span>·</span>
+            <span class="ipv6-badge">支持 IPv6</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer-disclaimer" id="footerDisclaimer">
+        免责声明：本平台发布的软件均为教育技术与信息中心自研或经认证的校内师生公益工具，使用结果请结合业务部门最新规范核对并妥善保管个人本地数据。
+      </div>
+    </div>
+
+    <!-- WorkBuddy 同款低调巨幅底纹字标 -->
+    <div class="footer-watermark" aria-hidden="true">QDNPC · APPS</div>
+  </footer>
+
+  <!-- 软件认证与入驻指引弹窗 -->
+  <div class="modal-overlay" id="submitModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
+    <div class="modal-backdrop" id="modalBackdrop"></div>
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <div>
+          <span class="modal-kicker">黔东南理工职业学院 · 教育技术与信息中心</span>
+          <h3 id="modalTitle">校内自研软件认证与上架指引</h3>
+        </div>
+        <button type="button" class="modal-close" id="modalCloseBtn" aria-label="关闭弹窗">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-lead" id="modalSummary"></p>
+        <div class="modal-section-title">上架认证基本要求</div>
+        <ul class="modal-req-list" id="modalReqList"></ul>
+        <div class="modal-section-title">支持三种校内分发方式</div>
+        <div class="modal-dist-grid">
+          <div class="modal-dist-item">
+            <strong>🐙 GitHub 开源自动镜像</strong>
+            <span>提供仓库地址即可每 15 分钟自动同步最新版安装包到本地并强校验 SHA-256。</span>
+          </div>
+          <div class="modal-dist-item">
+            <strong>📦 校内本地安装包托管</strong>
+            <span>闭源或校内专用工具可直接上传安装包，享受校园网满速下载。</span>
+          </div>
+          <div class="modal-dist-item">
+            <strong>🌐 校内 Web 在线工具</strong>
+            <span>教学/科研/办公在线系统可直达入口，并配有统一说明页与反馈收集。</span>
+          </div>
+        </div>
+        <div class="modal-contact-box" id="modalContact"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/home.js?v=7"></script>
+</body>
+</html>

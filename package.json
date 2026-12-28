@@ -18,7 +18,12 @@
     "prebuild": "node scripts/vendor.js && npm test",
     "dist:mac": "npm run prebuild && electron-builder --mac --arm64 --x64 --publish never",
     "dist:win": "npm run prebuild && electron-builder --win --x64 --publish never",
-    "dist": "npm run dist:mac && npm run dist:win"
+    "dist": "npm run dist:mac && npm run dist:win",
+    "hub:test": "node qdnpc-apps-hub/test/hub.test.mjs",
+    "hub:sync": "node scripts/sync-hub-tripexpense.mjs",
+    "hub:check": "node scripts/sync-hub-tripexpense.mjs --check",
+    "hub:package": "node qdnpc-apps-hub/scripts/package-deploy.mjs --check",
+    "hub:package:release": "node qdnpc-apps-hub/scripts/package-deploy.mjs --follow-root --check"
   },
   "dependencies": {},
   "devDependencies": {

@@ -32,3 +32,11 @@ campus-portal/data/
 campus-portal/public/downloads/
 campus-portal/public/releases.json
 campus-portal/node_modules/
+
+# 学院应用软件共创平台（apps.qdnpc.edu.cn）运行态与敏感数据（核心源码与种子配置纳入 Git，严禁提交私钥/运行数据/镜像缓存）
+qdnpc-apps-hub/.env
+qdnpc-apps-hub/.env.*
+!qdnpc-apps-hub/.env.example
+qdnpc-apps-hub/data/
+qdnpc-apps-hub/downloads/
+qdnpc-apps-hub/node_modules/

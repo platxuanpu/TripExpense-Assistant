@@ -178,7 +178,8 @@
 | **macOS (Intel)** | `QDNPC-TripExpense-x.y.z-mac-x64.dmg` | Intel 芯片 Mac，拖入「应用程序」即可 |
 | **Windows (安装版)** | `QDNPC-TripExpense-x.y.z-win-setup.exe` | x64 安装向导，快捷方式名 `出差报销助手 (QDNPC)` |
 | **Windows (绿色版)** | `QDNPC-TripExpense-x.y.z-win-portable.exe` | x64 免安装单文件，双击即用 |
-| **校内发布页（服务器端）** | `tripexpense-campus-portal-docker-vx.y.z.tar.gz` | 供部门技术员 3 分钟部署校内高速下载与推广站（见下方教程） |
+| **校内应用软件共创平台（正式推荐）** | `qdnpc-apps-hub-docker-vx.y.z.tar.gz` / `.zip` | **学院正式定稿平台（`apps.qdnpc.edu.cn`）**，内置本软件专属单页、多软件上架后台与 GitHub 自动镜像（见下方教程） |
+| **旧版单应用发布页（历史兼容）** | `tripexpense-campus-portal-docker-vx.y.z.tar.gz` | 早期单应用独立部署包（新部署请优先选用上方 `qdnpc-apps-hub` 共创平台） |
 
 > **老用户升级提示（从 `v2.4.0` 及更早版本迁移）**：自 `v2.4.2` 起启动时会自动将旧版历史报销记录、原票附件与跨单查重指纹**增量合并迁移**至新目录（绝不删除旧数据）。确认无误后，可手动卸载/移除旧的 `黔东南理工差旅报销助手` 图标，并重新点击一次「记住常用信息」保存个人默认填单资料。
 
@@ -203,68 +204,77 @@
 
 ## 校内发布页一键部署教程
 
-> 适合高校信息中心/部门技术员部署在校园网内网服务器，提供**纯内网千兆高速下载（自动定时同步 GitHub 最新版并校验 SHA-256）+ 一页纸上手海报/视频演示 + Win/Mac 首次放行图解 + 教职工反馈收集**。无需前端或 Node.js 开发经验，服务器安装 Docker 即可 **3 分钟上线**。
+> **版本定位说明**：
+> - **`qdnpc-apps-hub/`（官方正式定稿 · 推荐）**：**黔东南理工职业学院 · 应用软件共创平台（`apps.qdnpc.edu.cn`）**，完整内置「出差报销助手」专属定制单页、GitHub Releases 每 15 分钟自动镜像与 SHA-256 强校验、Webhook 秒级同步、多软件网页上架后台（`/admin`）及师生反馈收集。
+> - **`campus-portal/`（历史单应用兼容版）**：早期仅面向单一软件的独立发布页，保留兼容以支持存量站点，**新部署与主平台运维请统一使用 `qdnpc-apps-hub/`**。
 
 ### 准备工作
 - 一台 Linux 服务器（Ubuntu / Debian / CentOS / Rocky / 银河麒麟均可，建议预留 **≥ 2 GB** 磁盘空间）
 - 已安装 **Docker Engine 20.10+** 与 **Docker Compose**（`docker compose` 或 `docker-compose` 均可）
 - 服务器本身可访问 GitHub（如校园网出口较慢，可在 `.env` 中配置校内出口代理 `HTTPS_PROXY`）
 
-### 4 步极速上线（可直接照抄执行）
+### 首次部署（3 步极速上线 `apps.qdnpc.edu.cn`）
 
-**第 1 步：下载一键部署包到服务器**
-
-从 [**Releases 最新版本页面**](https://github.com/platxuanpu/TripExpense-Assistant/releases/latest) 下载 `tripexpense-campus-portal-docker-v*.tar.gz` 并上传到服务器（或直接在服务器终端下载）：
+从 [**Releases 最新版本页面**](https://github.com/platxuanpu/TripExpense-Assistant/releases/latest) 下载 `qdnpc-apps-hub-docker-v*.tar.gz`（或 `.zip`）及对应校验文件 `qdnpc-apps-hub-docker-v*-SHA256SUMS.txt`：
 
 ```bash
-# 示例：直接下载 v2.5.2（如已有更新版本，把版本号替换为最新 Tag 即可）
-curl -fLO https://github.com/platxuanpu/TripExpense-Assistant/releases/latest/download/tripexpense-campus-portal-docker-v2.5.2.tar.gz
+# 1. 解压到 /opt 目录
+sudo mkdir -p /opt
+sudo tar -xzf qdnpc-apps-hub-docker-v*.tar.gz -C /opt
+cd /opt/qdnpc-apps-hub
+
+# 2. 初始化配置并按需修改 .env（接 Nginx 反代时设置 TRUST_PROXY=true 与 CAMPUS_PUBLIC_BASE_URL；建议填只读 GITHUB_TOKEN 防限流）
+cp .env.example .env && vim .env
+
+# 3. 一键构建启动（默认端口 8790，自动生成 32 位 ADMIN_TOKEN 并启动后台同步）
+chmod +x deploy.sh && ./deploy.sh
 ```
 
-**第 2 步：解压到 `/opt` 目录**
+### 已部署服务器无损升级（保留 `data/`、`.env`、`downloads/`）
+
+每次新 Release 都会同步产出新版 `qdnpc-apps-hub-docker-v*.tar.gz`，按以下命令无损更新代码，**不覆盖任何历史配置、已上架软件、师生反馈与缓存安装包**：
+
+```bash
+rm -rf /tmp/qdnpc-apps-hub-upgrade && mkdir -p /tmp/qdnpc-apps-hub-upgrade
+tar -xzf qdnpc-apps-hub-docker-v*.tar.gz -C /tmp/qdnpc-apps-hub-upgrade
+rsync -av --delete --exclude='.env' --exclude='data/' --exclude='downloads/' \
+  /tmp/qdnpc-apps-hub-upgrade/qdnpc-apps-hub/ /opt/qdnpc-apps-hub/
+cd /opt/qdnpc-apps-hub && chmod +x deploy.sh && docker compose up -d --build
+./deploy.sh status && rm -rf /tmp/qdnpc-apps-hub-upgrade
+```
+
+### 日常运维命令与同步机制
+
+```bash
+./deploy.sh status           # 1. 查看容器状态与健康检查
+./deploy.sh logs             # 2. 实时查看运行与 GitHub 自动同步日志
+./deploy.sh sync             # 3. 立即手动触发一次全站开源软件同步
+./deploy.sh stats            # 4. 查看零隐私分平台下载量与反馈汇总
+./deploy.sh export-feedback  # 5. 导出全站师生反馈 Excel CSV（UTF-8 BOM）
+./deploy.sh stop             # 6. 停止服务（安全保留 data/、downloads/ 与 .env）
+```
+
+- **自动镜像与秒级同步**：平台默认每 **15 分钟**自动从 GitHub Releases 拉取本软件最新 4 端桌面安装包并核验 `SHA256SUMS.txt`（已自动排除 `qdnpc-apps-hub-docker-*` 与 `tripexpense-campus-portal-docker-*` 部署包）；在 `.env` 配置 `GITHUB_WEBHOOK_SECRET` 并绑定 GitHub Releases Webhook（`/api/webhook/github`）即可实现发版秒级同步。
+- 📖 完整部署手册（Nginx HTTPS 模板、网页后台 `/admin` 使用与无损升级详述）见 [`qdnpc-apps-hub/DEPLOY.md`](qdnpc-apps-hub/DEPLOY.md) 与 [`qdnpc-apps-hub/README.md`](qdnpc-apps-hub/README.md)。
+
+<details>
+<summary><b>📦 历史单应用发布页部署说明（<code>campus-portal/</code>，仅作存量站点兼容参考）</b></summary>
+
+<br />
+
+若仍需维护旧版单应用发布页 `tripexpense-campus-portal-docker-v*.tar.gz`：
 
 ```bash
 sudo mkdir -p /opt
 sudo tar -xzf tripexpense-campus-portal-docker-v*.tar.gz -C /opt
 cd /opt/tripexpense-campus-portal
+cp .env.example .env && vim .env
+chmod +x deploy.sh && ./deploy.sh
 ```
 
-**第 3 步：按需修改配置文件 `.env`（内网测试可直接跳过，脚本会自动生成默认配置）**
+完整说明见 [`campus-portal/DEPLOY.md`](campus-portal/DEPLOY.md)。
 
-```bash
-cp .env.example .env
-vim .env
-```
-
-按实际部署场景对照修改（其余保持默认即可）：
-
-| 部署场景 | 需要在 `.env` 中修改的配置项 |
-| :--- | :--- |
-| **场景 A：内网 IP:端口直接访问**（最快上手） | 无需修改（若 8787 端口被占用，改 `HOST_PORT=18787` 即可）；`./deploy.sh` 会自动生成 32 位管理员口令并设权限 `600`。 |
-| **场景 B：绑定学校正式域名 + Nginx HTTPS**（推荐生产环境） | 设置以下 4 项，并套用包内现成模板 `deploy/nginx.conf`：<br>1. `HOST_BIND=127.0.0.1`（防绕过 Nginx 伪造 IP）<br>2. `TRUST_PROXY=true`<br>3. `USE_NGINX_DOWNLOADS_BEACON=true`<br>4. `CAMPUS_PUBLIC_BASE_URL=https://baoxiao.your-school.edu.cn` |
-| **可选优化** | 建议填只读 `GITHUB_TOKEN`（防 60 次/小时 API 限流）；可在 `SUPPORT_INFO` 填入本部门电话/群号；可将 `DATA_VOLUME` / `DOWNLOADS_VOLUME` 指向独立数据盘（升级零覆盖风险）。 |
-
-**第 4 步：一键构建并启动**
-
-```bash
-chmod +x deploy.sh
-./deploy.sh
-```
-
-看到 **`✅ 出差报销助手校内发布站部署成功并已通过健康检查！`** 后，浏览器访问 **`http://<服务器IP>:8787`**（或学校正式域名）即可看到页面。服务启动 1.5 秒后会自动在后台拉取 GitHub 最新版 4 端安装包并校验 SHA-256，执行 `./deploy.sh logs` 可实时看到同步完成提示。
-
-### 日常运维 6 条命令
-
-```bash
-./deploy.sh status           # 1. 查看容器状态与健康检查
-./deploy.sh logs             # 2. 实时查看运行与 GitHub 自动同步日志
-./deploy.sh sync             # 3. 立即手动触发一次最新版本同步
-./deploy.sh stats            # 4. 查看零隐私分平台下载量与反馈汇总
-./deploy.sh export-feedback  # 5. 导出教职工反馈 Excel CSV（双击不乱码）
-./deploy.sh stop             # 6. 停止服务（安全保留反馈与安装包数据）
-```
-
-> 📖 完整部署手册（含 Nginx HTTPS 配置、GitHub Webhook 秒级同步、无损升级命令、无 Docker 裸机部署及常见问题排查）请直接查看压缩包内自带的 **`DEPLOY.md`** 或仓库文档：[`campus-portal/DEPLOY.md`](campus-portal/DEPLOY.md)。
+</details>
 
 ---
 
@@ -290,15 +300,21 @@ chmod +x deploy.sh
 # 1. 安装依赖（自动同步离线 OCR / PDF CMap 资产到 src/vendor）
 npm install
 
-# 2. 运行全量自动化测试（当前 78/78 全部通过）
+# 2. 运行全量自动化测试
 npm test
 
 # 3. 启动桌面应用
 npm start
 
-# 4. 打包双端安装包（输出至 release/）
+# 4. 打包双端安装包（输出至 release/，严格不含校内平台代码）
 npm run dist:mac   # macOS arm64 + x64 DMG
 npm run dist:win   # Windows x64 Setup + Portable
+
+# 5. 校内应用软件共创平台（qdnpc-apps-hub）校验、测试与一键部署打包
+npm run hub:sync             # 同步桌面最新版本号与实机截图至平台定制单页
+npm run hub:check            # 只读门禁校验（版本同步、防误识别、Git 纯净度、桌面隔离）
+npm run hub:test             # 运行平台全链路测试
+npm run hub:package:release  # 按主仓库当前版本号生成 release/qdnpc-apps-hub-docker-v*.{tar.gz,zip}
 ```
 
 <details>
@@ -323,15 +339,21 @@ TripExpense-Assistant/
 │   ├── compute.js               费用核算、随行学生/食宿三态、跨单防重与强阻断校验
 │   ├── forms.js                 五套标准单据 HTML 模板（CSS 隔离合并打印与 2200px 2-up 拼版）
 │   └── assets/logo.svg          应用矢量图标
+├── qdnpc-apps-hub/              学院应用软件共创平台（apps.qdnpc.edu.cn，官方正式校内部署平台）
+├── campus-portal/               早期单应用独立校内发布页（历史兼容）
 ├── docs/
 │   ├── screenshot.png           实机界面截图
 │   ├── image.png                一页看懂 · 三步上手高清指南海报
 │   ├── guide-video-cover.jpg    上手演示视频封面图
 │   └── 3set.MOV                 23 秒三步上手演示视频（1080P）
-├── scripts/vendor.js            离线运行时资产（Tesseract / pdf.js / CMap / fflate）同步与校验
-├── test/                        17 组 78 项全链路自动化回归测试（含 1,008 次 46 号文全表矩阵校验与校内站打包校验）
+├── scripts/
+│   ├── vendor.js                离线运行时资产（Tesseract / pdf.js / CMap / fflate）同步与校验
+│   ├── sync-hub-tripexpense.mjs 主仓与校内共创平台（qdnpc-apps-hub）同步及发布门禁脚本
+│   ├── sync-campus-portal.mjs   旧版单应用发布页元数据同步与校验脚本
+│   └── pack-campus-portal.mjs   旧版单应用发布页 Docker 打包脚本
+├── test/                        全链路自动化回归测试（含 46 号文全表矩阵校验与双端平台部署打包校验）
 ├── build/                       macOS (.icns) 与 Windows (.ico) 应用图标
-└── .github/workflows/release.yml GitHub Actions 双端自动测试与 Tag 发布工作流
+└── .github/workflows/release.yml GitHub Actions 双端桌面 + 校内共创平台自动测试与 Tag 发布工作流
 ```
 
 </details>
