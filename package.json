@@ -1,7 +1,7 @@
 {
   "name": "tripexpense-assistant",
   "productName": "QDNPC-TripExpense",
-  "version": "2.5.1",
+  "version": "2.5.2",
   "description": "TripExpense Assistant（出差报销助手 / QDNPC-TripExpense）— 差旅票据离线识别与报销单据自动生成桌面工具（技术开发：教育技术与信息中心）",
   "main": "electron/main.js",
   "author": {

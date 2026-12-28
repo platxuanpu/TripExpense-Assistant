@@ -198,8 +198,8 @@ export function buildClientConfigPayload(config) {
     githubReleasesApi: `https://api.github.com/repos/${owner}/${repo}/releases?per_page=6`,
     campusBaseUrl: config.campusPublicBaseUrl || '',
     useNginxDownloadsBeacon: Boolean(config.useNginxDownloadsBeacon),
-    defaultTag: meta.latestTag || (meta.appVersion ? `v${meta.appVersion}` : 'v2.5.1'),
-    appVersion: meta.appVersion || '2.5.1',
+    defaultTag: meta.latestTag || (meta.appVersion ? `v${meta.appVersion}` : 'v2.5.2'),
+    appVersion: meta.appVersion || '2.5.2',
     mediaVersion: meta.mediaVersion || '2.4.2',
     defaultChangelog: meta.changelogBody || '',
     media: {

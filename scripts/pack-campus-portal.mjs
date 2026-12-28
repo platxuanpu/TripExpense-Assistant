@@ -105,14 +105,21 @@ export async function packCampusPortal({
     }
 
     await fsp.rm(tarPath, { force: true });
-    execFileSync('tar', ['-czf', tarPath, '-C', stageRoot, folderName], {
+    // 在 stageRoot 内使用相对文件名执行 tar，避免 Windows 下 GNU/MSYS2 tar 将 C:\ 盘符误判为远程主机
+    const stagedTarPath = path.join(stageRoot, archiveName);
+    execFileSync('tar', ['-czf', archiveName, folderName], {
+      cwd: stageRoot,
       env: { ...process.env, COPYFILE_DISABLE: '1' },
       stdio: 'pipe',
     });
+    await fsp.copyFile(stagedTarPath, tarPath);
 
-    const entries = execFileSync('tar', ['-tzf', tarPath], { encoding: 'utf8' })
+    const entries = execFileSync('tar', ['-tzf', archiveName], {
+      cwd: outDir,
+      encoding: 'utf8',
+    })
       .split(/\r?\n/)
-      .map((s) => s.trim())
+      .map((s) => s.trim().replace(/\\/g, '/').replace(/^\.\//, ''))
       .filter(Boolean);
 
     // 强校验 tarball 内绝不含任何敏感/排除文件

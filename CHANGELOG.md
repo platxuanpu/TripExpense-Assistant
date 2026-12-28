@@ -2,6 +2,11 @@
 
 本项目遵循 [语义化版本](https://semver.org/) 规范。
 
+## [2.5.2] - 2026-12-28
+
+### CI 跨平台构建修复与校内部署包正式上架
+- **修复 Windows 构建机 `tar` 打包与单测兼容问题**：`scripts/pack-campus-portal.mjs` 改在暂存目录内使用相对文件名执行 `tar`（规避 Windows 下 GNU/MSYS2 `tar` 将 `C:\` 盘符误判为远程主机），并在 `test/batch15-campus-portal.test.mjs` 中为 POSIX `+x` 权限位断言增加 `win32` 平台守卫，确保 Windows / macOS / Ubuntu 三端流水线全部绿灯并通过 Release 正式上架 `tripexpense-campus-portal-docker-v2.5.2.tar.gz`。
+
 ## [2.5.1] - 2026-12-27
 
 ### 校内发布站并入 Release 流水线与双模视觉更新

@@ -254,12 +254,19 @@ test('batch15.packTarballIsolation: 打包产物版本一致、deploy.sh 可执�
       assert.ok(!entry.endsWith('.DS_Store'), `严禁打包 .DS_Store: ${entry}`);
     }
 
-    // 校验 deploy.sh 具备可执行权限
-    const verboseList = execFileSync('tar', ['-tvzf', res.tarPath], { encoding: 'utf8' });
+    // 校验 deploy.sh 具备可执行权限（Windows NTFS 不保留 POSIX +x 权限位，正式打包始终运行于 ubuntu-latest）
+    const verboseList = execFileSync('tar', ['-tvzf', path.basename(res.tarPath)], {
+      cwd: path.dirname(res.tarPath),
+      encoding: 'utf8',
+    });
     const deployLine = verboseList
       .split(/\r?\n/)
+      .map((l) => l.replace(/\\/g, '/'))
       .find((l) => l.endsWith('tripexpense-campus-portal/deploy.sh'));
-    assert.ok(deployLine && /x/.test(deployLine.slice(0, 10)), `deploy.sh 须具可执行权限: ${deployLine}`);
+    assert.ok(deployLine, '压缩包条目列表中必须包含 tripexpense-campus-portal/deploy.sh');
+    if (process.platform !== 'win32') {
+      assert.ok(/x/.test(deployLine.slice(0, 10)), `deploy.sh 须具可执行权限: ${deployLine}`);
+    }
   } finally {
     await fsp.rm(tmpOut, { recursive: true, force: true });
   }
