@@ -1,6 +1,14 @@
 # 出差报销助手 · 校内发布站 Docker Compose 一键部署手册（技术员交接版）
 
-本文档面向负责上线运维的部门技术员，按步骤 **3 分钟即可完成校内服务器发布**。
+本文档面向负责上线运维的部门技术员，**无需 Node.js 或前端开发经验**，服务器装有 Docker 即可 **3 分钟完成校内上线**。
+
+> **⚡ 30 秒极速上手（先跑起来再细调，直接照抄这 4 行）**
+> ```bash
+> sudo mkdir -p /opt && sudo tar -xzf tripexpense-campus-portal-docker-v*.tar.gz -C /opt
+> cd /opt/tripexpense-campus-portal
+> chmod +x deploy.sh && ./deploy.sh
+> ```
+> 启动成功后浏览器打开 **`http://<服务器IP>:8787`** 即可验收！脚本会自动创建 `.env`（权限 `600`）、生成随机管理员口令并在后台自动拉取最新 4 端安装包。如需绑定学校正式域名/Nginx 或配置代理，按下方「第 2 步」修改 `.env` 后再执行一次 `./deploy.sh` 即可生效。
 
 ---
 
@@ -70,7 +78,7 @@ chmod +x deploy.sh
    ```bash
    ./deploy.sh logs
    ```
-   看到类似 `[sync] 发布清单已更新: 最新版本 v2.5.0 | 校内仅镜像最新 1 版 ... | 失败 0` 即表示校内安装包与更新日志已全部就绪（后续每发新版会自动随 GitHub Release 同步更新）。
+   看到类似 `[sync] 发布清单已更新: 最新版本 v2.5.2 | 校内仅镜像最新 1 版 ... | 失败 0` 即表示校内安装包与更新日志已全部就绪（后续每发新版会自动随 GitHub Release 同步更新）。
 2. **检查健康状态**：
    ```bash
    ./deploy.sh status
@@ -166,3 +174,11 @@ chmod +x deploy.sh
      ./deploy.sh
      ```
    - 容器以非 `root` 用户（`node`，UID `1000`）运行，升级后如宿主机挂载目录属主异常，以 `root` 执行 `./deploy.sh` 会自动修正权限。
+5. **服务器没有安装 Docker 怎么办？（裸机 Node.js 18+ 备选方案）**
+   - 本项目**零第三方 npm 依赖**，若服务器已有 Node.js 18+，解压后可直接运行：
+     ```bash
+     cd /opt/tripexpense-campus-portal
+     cp .env.example .env && chmod 600 .env
+     node server/server.mjs
+     ```
+   - 长期后台托管可参考包内 `deploy/tripexpense-portal.service` 配置 systemd 守护进程。

@@ -28,6 +28,7 @@
   <a href="#核心功能">核心功能</a> ·
   <a href="#五套标准报销单据">五套单据</a> ·
   <a href="#下载与安装">下载安装</a> ·
+  <a href="#校内发布页一键部署教程">校内发布页部署</a> ·
   <a href="#政策标准与合规规则">政策标准</a> ·
   <a href="#源码构建与开发">源码构建</a> ·
   <a href="CHANGELOG.md">更新日志</a>
@@ -177,6 +178,7 @@
 | **macOS (Intel)** | `QDNPC-TripExpense-x.y.z-mac-x64.dmg` | Intel 芯片 Mac，拖入「应用程序」即可 |
 | **Windows (安装版)** | `QDNPC-TripExpense-x.y.z-win-setup.exe` | x64 安装向导，快捷方式名 `出差报销助手 (QDNPC)` |
 | **Windows (绿色版)** | `QDNPC-TripExpense-x.y.z-win-portable.exe` | x64 免安装单文件，双击即用 |
+| **校内发布页（服务器端）** | `tripexpense-campus-portal-docker-vx.y.z.tar.gz` | 供部门技术员 3 分钟部署校内高速下载与推广站（见下方教程） |
 
 > **老用户升级提示（从 `v2.4.0` 及更早版本迁移）**：自 `v2.4.2` 起启动时会自动将旧版历史报销记录、原票附件与跨单查重指纹**增量合并迁移**至新目录（绝不删除旧数据）。确认无误后，可手动卸载/移除旧的 `黔东南理工差旅报销助手` 图标，并重新点击一次「记住常用信息」保存个人默认填单资料。
 
@@ -196,6 +198,73 @@
 - **Windows**：若出现 SmartScreen 蓝色提示框，点击 **「更多信息 → 仍要运行」** 即可。
 
 </details>
+
+---
+
+## 校内发布页一键部署教程
+
+> 适合高校信息中心/部门技术员部署在校园网内网服务器，提供**纯内网千兆高速下载（自动定时同步 GitHub 最新版并校验 SHA-256）+ 一页纸上手海报/视频演示 + Win/Mac 首次放行图解 + 教职工反馈收集**。无需前端或 Node.js 开发经验，服务器安装 Docker 即可 **3 分钟上线**。
+
+### 准备工作
+- 一台 Linux 服务器（Ubuntu / Debian / CentOS / Rocky / 银河麒麟均可，建议预留 **≥ 2 GB** 磁盘空间）
+- 已安装 **Docker Engine 20.10+** 与 **Docker Compose**（`docker compose` 或 `docker-compose` 均可）
+- 服务器本身可访问 GitHub（如校园网出口较慢，可在 `.env` 中配置校内出口代理 `HTTPS_PROXY`）
+
+### 4 步极速上线（可直接照抄执行）
+
+**第 1 步：下载一键部署包到服务器**
+
+从 [**Releases 最新版本页面**](https://github.com/platxuanpu/TripExpense-Assistant/releases/latest) 下载 `tripexpense-campus-portal-docker-v*.tar.gz` 并上传到服务器（或直接在服务器终端下载）：
+
+```bash
+# 示例：直接下载 v2.5.2（如已有更新版本，把版本号替换为最新 Tag 即可）
+curl -fLO https://github.com/platxuanpu/TripExpense-Assistant/releases/latest/download/tripexpense-campus-portal-docker-v2.5.2.tar.gz
+```
+
+**第 2 步：解压到 `/opt` 目录**
+
+```bash
+sudo mkdir -p /opt
+sudo tar -xzf tripexpense-campus-portal-docker-v*.tar.gz -C /opt
+cd /opt/tripexpense-campus-portal
+```
+
+**第 3 步：按需修改配置文件 `.env`（内网测试可直接跳过，脚本会自动生成默认配置）**
+
+```bash
+cp .env.example .env
+vim .env
+```
+
+按实际部署场景对照修改（其余保持默认即可）：
+
+| 部署场景 | 需要在 `.env` 中修改的配置项 |
+| :--- | :--- |
+| **场景 A：内网 IP:端口直接访问**（最快上手） | 无需修改（若 8787 端口被占用，改 `HOST_PORT=18787` 即可）；`./deploy.sh` 会自动生成 32 位管理员口令并设权限 `600`。 |
+| **场景 B：绑定学校正式域名 + Nginx HTTPS**（推荐生产环境） | 设置以下 4 项，并套用包内现成模板 `deploy/nginx.conf`：<br>1. `HOST_BIND=127.0.0.1`（防绕过 Nginx 伪造 IP）<br>2. `TRUST_PROXY=true`<br>3. `USE_NGINX_DOWNLOADS_BEACON=true`<br>4. `CAMPUS_PUBLIC_BASE_URL=https://baoxiao.your-school.edu.cn` |
+| **可选优化** | 建议填只读 `GITHUB_TOKEN`（防 60 次/小时 API 限流）；可在 `SUPPORT_INFO` 填入本部门电话/群号；可将 `DATA_VOLUME` / `DOWNLOADS_VOLUME` 指向独立数据盘（升级零覆盖风险）。 |
+
+**第 4 步：一键构建并启动**
+
+```bash
+chmod +x deploy.sh
+./deploy.sh
+```
+
+看到 **`✅ 出差报销助手校内发布站部署成功并已通过健康检查！`** 后，浏览器访问 **`http://<服务器IP>:8787`**（或学校正式域名）即可看到页面。服务启动 1.5 秒后会自动在后台拉取 GitHub 最新版 4 端安装包并校验 SHA-256，执行 `./deploy.sh logs` 可实时看到同步完成提示。
+
+### 日常运维 6 条命令
+
+```bash
+./deploy.sh status           # 1. 查看容器状态与健康检查
+./deploy.sh logs             # 2. 实时查看运行与 GitHub 自动同步日志
+./deploy.sh sync             # 3. 立即手动触发一次最新版本同步
+./deploy.sh stats            # 4. 查看零隐私分平台下载量与反馈汇总
+./deploy.sh export-feedback  # 5. 导出教职工反馈 Excel CSV（双击不乱码）
+./deploy.sh stop             # 6. 停止服务（安全保留反馈与安装包数据）
+```
+
+> 📖 完整部署手册（含 Nginx HTTPS 配置、GitHub Webhook 秒级同步、无损升级命令、无 Docker 裸机部署及常见问题排查）请直接查看压缩包内自带的 **`DEPLOY.md`** 或仓库文档：[`campus-portal/DEPLOY.md`](campus-portal/DEPLOY.md)。
 
 ---
 

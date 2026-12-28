@@ -116,6 +116,34 @@ jobs:
         with:
           name: "TripExpense Assistant（出差报销助手） ${{ github.ref_name }}"
           generate_release_notes: true
+          body: |
+            ### 📥 桌面客户端下载指引
+            - **Windows 电脑**：个人办公首选 `win-setup.exe`（自动建桌面图标）；机房/公用电脑选 `win-portable.exe`（绿色免安装）。
+            - **macOS 苹果电脑**：M1~M5 芯片选 `mac-arm64.dmg`；旧款 Intel Mac 选 `mac-x64.dmg`（拖入「应用程序」后如提示无法验证，点「系统设置 → 隐私与安全性 → 仍要打开」放行）。
+            - 所有安装包与部署包均可在 `SHA256SUMS.txt` 中核对 SHA-256 指纹。
+
+            ---
+
+            ### 🚀 校内发布页一键部署包（`tripexpense-campus-portal-docker-${{ github.ref_name }}.tar.gz`）
+            供学校信息中心/部门技术员 **3 分钟部署校内高速下载与推广站**（每 15 分钟自动从本仓库同步最新 4 端安装包并校验 SHA-256）：
+
+            ```bash
+            # 1. 上传并解压到 Linux 服务器（需已安装 Docker 与 Docker Compose）
+            sudo mkdir -p /opt
+            sudo tar -xzf tripexpense-campus-portal-docker-${{ github.ref_name }}.tar.gz -C /opt
+            cd /opt/tripexpense-campus-portal
+
+            # 2. （可选）按需修改 .env（接 Nginx 反代时设 HOST_BIND=127.0.0.1、TRUST_PROXY=true、USE_NGINX_DOWNLOADS_BEACON=true）
+            cp .env.example .env && vim .env
+
+            # 3. 一键构建启动（默认监听 8787 端口，自动生成管理员口令并后台同步安装包）
+            chmod +x deploy.sh && ./deploy.sh
+            ```
+
+            - 常用运维：`./deploy.sh status`（状态）｜`./deploy.sh logs`（同步日志）｜`./deploy.sh sync`（立即同步）｜`./deploy.sh stats`（下载与反馈统计）｜`./deploy.sh export-feedback`（导出反馈 CSV）｜`./deploy.sh stop`（停止）
+            - 完整配置（Nginx HTTPS、独立挂载卷无损升级、无 Docker 裸机部署与 FAQ）见压缩包内自带的 `DEPLOY.md` 或仓库 [campus-portal/DEPLOY.md](https://github.com/platxuanpu/TripExpense-Assistant/blob/main/campus-portal/DEPLOY.md)。
+
+            ---
           files: |
             artifacts/macos-installers/*.dmg
             artifacts/windows-installers/*.exe
