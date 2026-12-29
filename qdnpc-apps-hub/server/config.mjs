@@ -33,6 +33,13 @@ export function loadDotEnv(envPath = path.join(ROOT_DIR, '.env')) {
 
 loadDotEnv();
 
+// 清理空字符串代理环境变量，避免 Node 22 NODE_USE_ENV_PROXY=1 将 "" 误判为非法代理地址
+for (const k of ['HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy', 'ALL_PROXY', 'all_proxy']) {
+  if (typeof process.env[k] === 'string' && process.env[k].trim() === '') {
+    delete process.env[k];
+  }
+}
+
 function parseIntEnv(name, fallback, min = 0) {
   const raw = process.env[name];
   if (raw === undefined || raw === '') return fallback;
@@ -79,6 +86,8 @@ export function getConfig() {
     syncIntervalMinutes: parseIntEnv('SYNC_INTERVAL_MINUTES', 15, 0),
     syncOnStartup: parseBoolEnv('SYNC_ON_STARTUP', true),
     keepReleases: parseIntEnv('KEEP_RELEASES', 1, 1),
+    apiTimeoutMs: parseIntEnv('API_TIMEOUT_MS', 20 * 1000, 3000),
+    downloadIdleTimeoutMs: parseIntEnv('DOWNLOAD_IDLE_TIMEOUT_MS', 45 * 1000, 5000),
     downloadTimeoutMs: parseIntEnv('DOWNLOAD_TIMEOUT_MS', 10 * 60 * 1000, 10000),
     adminToken: (process.env.ADMIN_TOKEN || '').trim(),
     githubWebhookSecret: (process.env.GITHUB_WEBHOOK_SECRET || '').trim(),

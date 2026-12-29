@@ -2,6 +2,13 @@
 
 本项目遵循 [语义化版本](https://semver.org/) 规范。
 
+## [2.5.4] - 2026-12-29
+
+### 校内共创平台（`qdnpc-apps-hub`）镜像同步根治修复与原生代理直通
+- **渐进式落盘与双重超时保护**：重构 `qdnpc-apps-hub/server/sync-engine.mjs`——获取 GitHub Release 列表后立即落盘初始清单，按优先级逐个下载安装包且**每下完 1 个即原子更新清单对外开放高速下载**；为 GitHub API / `SHA256SUMS.txt` 增设 20 秒请求超时（`API_TIMEOUT_MS`），为大文件下载增设 45 秒流停滞中断重试（`DOWNLOAD_IDLE_TIMEOUT_MS`）；存在部分文件下载失败时严禁清理原有可用旧版缓存。
+- **原生直通 `HTTP_PROXY` / `HTTPS_PROXY` 与 `GITHUB_DOWNLOAD_PROXY` 安全隔离**：`qdnpc-apps-hub/Dockerfile` 升级至 `node:22-alpine` 并预设 `NODE_USE_ENV_PROXY=1`，`docker-compose.yml` 与 `server/config.mjs` 优化 `.env` 透传并自动清理空代理变量，在 `.env` 配置 `HTTPS_PROXY` 或 `GITHUB_DOWNLOAD_PROXY` + 只读 `GITHUB_TOKEN` 后执行 `docker compose up -d --build` 即可原生生效；走第三方 `GITHUB_DOWNLOAD_PROXY` 时自动剥离 `Authorization` 头防 Token 泄露。
+- **根治「校内接口暂不可达」误报与后台 504 超时**：`/api/apps/:id/releases` 在首次同步尚未完成时返回 HTTP `200` + `pending: true` + `syncState`（替代原 `503`），前台准确呈现同步进度与真实报错并自动轮询刷新；管理后台 `/admin` 手动同步改走 `?async=1` 异步触发并每 3 秒实时展示下载百分比进度；同步修正文档中 Webhook 路径为 `/api/admin/sync/<appId>`，补充 5 项平台全链路回归测试。
+
 ## [2.5.3] - 2026-12-28
 
 ### 校内自研软件共创平台（`apps.qdnpc.edu.cn`）正式随 Release 自动发布

@@ -1,8 +1,10 @@
-FROM node:20-alpine
+FROM node:22-alpine
 
 WORKDIR /app
 
 ENV TZ=Asia/Shanghai
+# 让 Node.js 22 原生 fetch 自动遵守容器内 HTTP_PROXY / HTTPS_PROXY / NO_PROXY 环境变量
+ENV NODE_USE_ENV_PROXY=1
 
 COPY package.json ./
 COPY seed ./seed

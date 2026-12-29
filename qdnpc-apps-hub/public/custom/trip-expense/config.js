@@ -18,8 +18,8 @@ window.PORTAL_CONFIG = {
   useNginxDownloadsBeacon: false,
 
   // 默认版本与视觉素材对应版本（由 scripts/sync-campus-portal.mjs 与主仓库自动对齐）
-  defaultTag: 'v2.5.3',
-  appVersion: '2.5.3',
+  defaultTag: 'v2.5.4',
+  appVersion: '2.5.4',
   mediaVersion: '2.4.2',
 
   // 同源校内媒体资源（零外网依赖，纯校园网秒开）；*FallbackUrl 仅在极端单页离线断图时兜底

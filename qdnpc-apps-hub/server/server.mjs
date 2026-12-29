@@ -321,21 +321,25 @@ async function enrichAppView(app, config, appSyncStates) {
   const syncState = appSyncStates.get(app.id) || null;
   let latestTag = '';
   let campusReady = false;
+  let readyCount = 0;
+  let totalCount = 0;
   let syncedAt = null;
   let releaseManifest = null;
 
   if (app.distribution?.type === 'github-release') {
     releaseManifest = await readAppReleaseManifest(config, app.id);
-    latestTag = releaseManifest?.latestTag || '';
+    latestTag = releaseManifest?.latestTag || syncState?.progress?.tag || '';
     syncedAt = releaseManifest?.syncedAt || null;
     const latestRel = releaseManifest?.releases?.[0];
-    campusReady = Boolean(
-      latestRel &&
-        (latestRel.assets || []).some((a) => a.platform !== 'checksums' && a.campusReady)
-    );
+    const installers = (latestRel?.assets || []).filter((a) => a.platform !== 'checksums');
+    totalCount = installers.length || syncState?.progress?.totalFiles || 0;
+    readyCount = installers.filter((a) => a.campusReady).length;
+    campusReady = readyCount > 0;
   } else if (app.distribution?.type === 'local-file') {
     latestTag = app.distribution.local?.version || 'v1.0.0';
-    campusReady = (app.distribution.local?.files || []).length > 0;
+    totalCount = (app.distribution.local?.files || []).length;
+    readyCount = totalCount;
+    campusReady = totalCount > 0;
   } else if (app.distribution?.type === 'web-app') {
     latestTag = app.distribution.web?.version || '在线版';
     campusReady = true;
@@ -347,8 +351,11 @@ async function enrichAppView(app, config, appSyncStates) {
     runtime: {
       latestTag,
       campusReady,
+      readyCount,
+      totalCount,
       syncedAt,
       syncing: Boolean(syncState?.syncing),
+      progress: syncState?.progress || null,
       lastError: syncState?.lastError || null,
     },
   };
@@ -395,19 +402,48 @@ export function createHubServer(customConfig = null) {
   async function triggerSyncForApp(app, reason = 'manual') {
     const prev = appSyncStates.get(app.id) || {};
     if (prev.syncing) return { ok: true, alreadyRunning: true, appId: app.id };
+    const startedAt = new Date().toISOString();
     appSyncStates.set(app.id, {
       ...prev,
       syncing: true,
-      lastAttemptAt: new Date().toISOString(),
+      lastAttemptAt: startedAt,
+      progress: {
+        stage: 'starting',
+        tag: prev.progress?.tag || '',
+        readyFiles: 0,
+        totalFiles: 0,
+        currentFile: '',
+        downloadedBytes: 0,
+        totalBytes: 0,
+      },
     });
     try {
-      const result = await syncSingleApp(app, { config });
+      const result = await syncSingleApp(app, {
+        config,
+        onProgress: (progress) => {
+          const cur = appSyncStates.get(app.id) || {};
+          appSyncStates.set(app.id, {
+            ...cur,
+            syncing: true,
+            progress,
+          });
+        },
+      });
+      const partialErrMsg =
+        result.summary?.failedFiles > 0
+          ? `部分安装包同步失败（失败 ${result.summary.failedFiles} 个）：${(
+              result.summary.partialErrors || []
+            )
+              .slice(0, 2)
+              .join('；')}`
+          : null;
       appSyncStates.set(app.id, {
         syncing: false,
-        lastAttemptAt: appSyncStates.get(app.id)?.lastAttemptAt,
+        lastAttemptAt: startedAt,
         lastSuccessAt: result.finishedAt,
-        lastError: null,
+        lastError: partialErrMsg,
         lastSummary: result.summary,
+        progress: appSyncStates.get(app.id)?.progress || null,
       });
       return {
         ok: true,
@@ -415,12 +451,14 @@ export function createHubServer(customConfig = null) {
         appId: app.id,
         latestTag: result.manifest?.latestTag,
         summary: result.summary,
+        warning: partialErrMsg || undefined,
       };
     } catch (err) {
       appSyncStates.set(app.id, {
         ...appSyncStates.get(app.id),
         syncing: false,
         lastError: err.message,
+        progress: null,
       });
       console.error(`[hub] 同步 ${app.id} 失败 (${reason}):`, err.message);
       return { ok: false, reason, appId: app.id, error: err.message };
@@ -525,15 +563,27 @@ export function createHubServer(customConfig = null) {
 
         if (subRoute === 'releases' && req.method === 'GET') {
           const manifest = await readAppReleaseManifest(config, app.id);
+          const syncState = appSyncStates.get(app.id) || null;
           if (!manifest) {
-            sendJson(res, 503, {
-              ok: false,
-              error: '校内版本清单正在首次同步中，请稍候刷新',
-              syncState: appSyncStates.get(app.id) || null,
+            // 返回 200 + pending:true，避免前端把“正在首次同步/上游连不通”误报为“校内接口暂不可达”
+            sendJson(res, 200, {
+              ok: true,
+              pending: true,
+              source: 'campus-mirror',
+              appId: app.id,
+              latestTag: syncState?.progress?.tag || '',
+              syncedAt: null,
+              syncIntervalMinutes:
+                app.distribution?.github?.syncIntervalMinutes ?? config.syncIntervalMinutes,
+              releases: [],
+              syncState,
+              message: syncState?.lastError
+                ? `校内同步上次失败：${syncState.lastError}`
+                : '校内版本清单正在首次同步中，请稍候刷新',
             });
             return;
           }
-          sendJson(res, 200, { ...manifest, syncState: appSyncStates.get(app.id) || null });
+          sendJson(res, 200, { ...manifest, pending: false, syncState });
           return;
         }
 

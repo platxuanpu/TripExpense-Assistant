@@ -10,14 +10,9 @@ services:
       - .env
     environment:
       - TZ=Asia/Shanghai
+      - NODE_USE_ENV_PROXY=1
       - HOST=0.0.0.0
       - PORT=8790
-      - TRUST_PROXY=${TRUST_PROXY:-false}
-      - SYNC_INTERVAL_MINUTES=${SYNC_INTERVAL_MINUTES:-15}
-      - SYNC_ON_STARTUP=${SYNC_ON_STARTUP:-true}
-      - KEEP_RELEASES=${KEEP_RELEASES:-1}
-      - HTTP_PROXY=${HTTP_PROXY:-}
-      - HTTPS_PROXY=${HTTPS_PROXY:-}
       - NO_PROXY=${NO_PROXY:-localhost,127.0.0.1}
     volumes:
       # 持久化软件清单、上传图标/安装包、教职工反馈 CSV 与各软件镜像安装包

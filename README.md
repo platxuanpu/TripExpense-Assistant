@@ -254,7 +254,7 @@ cd /opt/qdnpc-apps-hub && chmod +x deploy.sh && docker compose up -d --build
 ./deploy.sh stop             # 6. 停止服务（安全保留 data/、downloads/ 与 .env）
 ```
 
-- **自动镜像与秒级同步**：平台默认每 **15 分钟**自动从 GitHub Releases 拉取本软件最新 4 端桌面安装包并核验 `SHA256SUMS.txt`（已自动排除 `qdnpc-apps-hub-docker-*` 与 `tripexpense-campus-portal-docker-*` 部署包）；在 `.env` 配置 `GITHUB_WEBHOOK_SECRET` 并绑定 GitHub Releases Webhook（`/api/webhook/github`）即可实现发版秒级同步。
+- **自动镜像与秒级同步**：平台默认每 **15 分钟**自动从 GitHub Releases 拉取本软件最新 4 端桌面安装包并核验 `SHA256SUMS.txt`（渐进式落盘，下完 1 个即开放高速下载，已自动排除 `qdnpc-apps-hub-docker-*` 与 `tripexpense-campus-portal-docker-*` 部署包）；在 `.env` 配置 `GITHUB_WEBHOOK_SECRET` 并绑定 GitHub Releases Webhook（`/api/admin/sync/trip-expense`）即可实现发版秒级同步。
 - 📖 完整部署手册（Nginx HTTPS 模板、网页后台 `/admin` 使用与无损升级详述）见 [`qdnpc-apps-hub/DEPLOY.md`](qdnpc-apps-hub/DEPLOY.md) 与 [`qdnpc-apps-hub/README.md`](qdnpc-apps-hub/README.md)。
 
 <details>

@@ -199,7 +199,7 @@ jobs:
               cd /opt/qdnpc-apps-hub && chmod +x deploy.sh && docker compose up -d --build
               rm -rf /tmp/qdnpc-apps-hub-upgrade
               ```
-            - **自动镜像与实时同步说明**：平台已内置 GitHub Releases 自动镜像引擎，每 **15 分钟**自动检测并拉取本 Release 最新桌面端安装包（严格执行 `SHA256SUMS.txt` 校验并自动排除部署包自身）；如需发版秒级同步，在 `.env` 配置 `GITHUB_WEBHOOK_SECRET` 并在 GitHub 仓库绑定 `/api/webhook/github` 即可。
+            - **自动镜像与实时同步说明**：平台已内置 GitHub Releases 自动镜像引擎，每 **15 分钟**自动检测并拉取本 Release 最新桌面端安装包（渐进式落盘、严格执行 `SHA256SUMS.txt` 校验并自动排除部署包自身；容器内置 Node 22 `NODE_USE_ENV_PROXY=1` 原生支持 `HTTP_PROXY`/`HTTPS_PROXY`）；如需发版秒级同步，在 `.env` 配置 `GITHUB_WEBHOOK_SECRET` 并在 GitHub 仓库绑定 `/api/admin/sync/trip-expense` 即可。
 
             ---
 

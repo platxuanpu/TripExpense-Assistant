@@ -76,6 +76,12 @@ test('batch16.syncCheckAndReleaseWorkflow: 主仓与平台同步门禁通过且 
   assert.equal(EXPECTED_OWNER, 'platxuanpu');
   assert.equal(EXPECTED_REPO, 'TripExpense-Assistant');
 
+  const dockerfile = fs.readFileSync(path.join(ROOT, 'qdnpc-apps-hub', 'Dockerfile'), 'utf8');
+  const compose = fs.readFileSync(path.join(ROOT, 'qdnpc-apps-hub', 'docker-compose.yml'), 'utf8');
+  assert.ok(dockerfile.includes('FROM node:22-alpine'), 'Dockerfile 须使用 node:22-alpine 以原生支持 NODE_USE_ENV_PROXY');
+  assert.ok(dockerfile.includes('NODE_USE_ENV_PROXY=1'), 'Dockerfile 须开启 NODE_USE_ENV_PROXY=1');
+  assert.ok(compose.includes('NODE_USE_ENV_PROXY=1'), 'docker-compose.yml 须透传 NODE_USE_ENV_PROXY=1');
+
   const releaseYml = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
   for (const expectedSnippet of [
     'build-apps-hub:',

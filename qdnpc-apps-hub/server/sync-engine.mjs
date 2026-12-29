@@ -205,12 +205,12 @@ export async function computeFileSha256(filePath) {
   });
 }
 
-function buildGithubHeaders(config, accept = 'application/vnd.github+json') {
+function buildGithubHeaders(config, accept = 'application/vnd.github+json', { includeAuth = true } = {}) {
   const headers = {
     'User-Agent': 'QDNPC-Apps-Hub-Sync/1.0',
     Accept: accept,
   };
-  if (config.githubToken) {
+  if (includeAuth && config.githubToken) {
     headers.Authorization = `Bearer ${config.githubToken}`;
   }
   return headers;
@@ -232,42 +232,120 @@ export function buildCampusDownloadUrl(appId, tag, filename, config) {
   return config.campusPublicBaseUrl ? `${config.campusPublicBaseUrl}${rel}` : rel;
 }
 
-async function downloadWithSha256(url, destPath, expectedSha256, config, logger) {
+async function fetchWithTimeout(url, fetchOpts = {}, timeoutMs = 20000) {
+  const effectiveTimeout = Math.max(2000, Number(timeoutMs) || 20000);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), effectiveTimeout);
+  try {
+    return await fetch(url, { ...fetchOpts, signal: controller.signal });
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw new Error(`请求超时（${Math.round(effectiveTimeout / 1000)}秒无响应）`);
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function downloadWithSha256(
+  url,
+  destPath,
+  expectedSha256,
+  config,
+  logger,
+  onChunkProgress = null
+) {
   const maxAttempts = 3;
   await fsp.mkdir(path.dirname(destPath), { recursive: true });
   const targetUrl = buildProxiedUrl(url, config);
+  const totalTimeoutMs = Math.max(10000, Number(config.downloadTimeoutMs) || 10 * 60 * 1000);
+  const idleTimeoutMs = Math.max(5000, Number(config.downloadIdleTimeoutMs) || 45 * 1000);
 
   let lastErr = null;
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     const tmpPath = `${destPath}.part.${process.pid}.${Date.now()}`;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), config.downloadTimeoutMs);
+    let abortReason = '';
+    const totalTimer = setTimeout(() => {
+      abortReason = `下载总时长超过 ${Math.round(totalTimeoutMs / 1000)} 秒`;
+      controller.abort();
+    }, totalTimeoutMs);
+    let idleTimer = null;
+    const armIdleTimer = (ms, reason) => {
+      if (idleTimer) clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
+        abortReason = reason;
+        controller.abort();
+      }, ms);
+    };
 
     try {
+      armIdleTimer(
+        Math.min(idleTimeoutMs, 30000),
+        `连接下载源超时（${Math.round(Math.min(idleTimeoutMs, 30000) / 1000)}秒无响应）`
+      );
+      const useDownloadProxy = Boolean(config.githubDownloadProxy);
       const res = await fetch(targetUrl, {
         method: 'GET',
-        headers: buildGithubHeaders(config, 'application/octet-stream'),
+        // 走第三方 GITHUB_DOWNLOAD_PROXY 时不携带 GITHUB_TOKEN，既防泄露又避免加速节点拒收认证头
+        headers: buildGithubHeaders(config, 'application/octet-stream', {
+          includeAuth: !useDownloadProxy,
+        }),
         redirect: 'follow',
         signal: controller.signal,
       });
       if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
       if (!res.body) throw new Error('响应体为空');
 
+      const headerTotalBytes = Number.parseInt(res.headers.get('content-length') || '0', 10) || 0;
       const hash = crypto.createHash('sha256');
       let bytes = 0;
+      let lastReportAt = 0;
       const out = fs.createWriteStream(tmpPath);
       const nodeStream = Readable.fromWeb(res.body);
 
+      armIdleTimer(idleTimeoutMs, `下载连接停滞超过 ${Math.round(idleTimeoutMs / 1000)} 秒`);
+
       await new Promise((resolve, reject) => {
+        const onAbort = () => {
+          const e = new Error(abortReason || '下载被中断');
+          nodeStream.destroy(e);
+          out.destroy(e);
+          reject(e);
+        };
+        controller.signal.addEventListener('abort', onAbort, { once: true });
+
         nodeStream.on('data', (chunk) => {
           hash.update(chunk);
           bytes += chunk.length;
+          armIdleTimer(idleTimeoutMs, `下载连接停滞超过 ${Math.round(idleTimeoutMs / 1000)} 秒`);
+          if (typeof onChunkProgress === 'function') {
+            const now = Date.now();
+            if (now - lastReportAt >= 800) {
+              lastReportAt = now;
+              onChunkProgress({ downloadedBytes: bytes, totalBytes: headerTotalBytes });
+            }
+          }
         });
-        nodeStream.on('error', reject);
-        out.on('error', reject);
-        out.on('finish', resolve);
+        nodeStream.on('error', (e) => {
+          controller.signal.removeEventListener('abort', onAbort);
+          reject(e);
+        });
+        out.on('error', (e) => {
+          controller.signal.removeEventListener('abort', onAbort);
+          reject(e);
+        });
+        out.on('finish', () => {
+          controller.signal.removeEventListener('abort', onAbort);
+          resolve();
+        });
         nodeStream.pipe(out);
       });
+
+      if (typeof onChunkProgress === 'function') {
+        onChunkProgress({ downloadedBytes: bytes, totalBytes: headerTotalBytes || bytes });
+      }
 
       const actualSha = hash.digest('hex');
       if (expectedSha256 && actualSha !== expectedSha256.toLowerCase()) {
@@ -277,14 +355,18 @@ async function downloadWithSha256(url, destPath, expectedSha256, config, logger)
       }
 
       await fsp.rename(tmpPath, destPath);
-      clearTimeout(timer);
+      clearTimeout(totalTimer);
+      if (idleTimer) clearTimeout(idleTimer);
       return { size: bytes, sha256: actualSha };
     } catch (err) {
-      clearTimeout(timer);
-      lastErr = err;
+      clearTimeout(totalTimer);
+      if (idleTimer) clearTimeout(idleTimer);
+      const wrappedErr =
+        err?.name === 'AbortError' && abortReason ? new Error(abortReason) : err;
+      lastErr = wrappedErr;
       await fsp.rm(tmpPath, { force: true }).catch(() => {});
       logger.warn(
-        `[sync] 下载失败 (${attempt}/${maxAttempts}) ${path.basename(destPath)}: ${err.message}`
+        `[sync] 下载失败 (${attempt}/${maxAttempts}) ${path.basename(destPath)}: ${wrappedErr.message}`
       );
       if (attempt < maxAttempts) {
         await new Promise((r) => setTimeout(r, 1200 * attempt));
@@ -313,6 +395,9 @@ async function pruneOldTagDirs(appDownloadsDir, keepTags, logger) {
 
 /**
  * 同步单款 GitHub 开源软件的最新版本到校内服务器本地
+ * - 拿到 GitHub API 列表后立即落盘初始清单（避免接口持续 503）
+ * - 按优先级逐个下载安装包，每下完 1 个立即原子更新清单并上报进度
+ * - 存在下载失败时严禁清理原有旧版缓存目录
  */
 export async function syncSingleApp(app, options = {}) {
   if (!app || app.distribution?.type !== 'github-release') {
@@ -327,16 +412,32 @@ export async function syncSingleApp(app, options = {}) {
     const config = options.config || getConfig();
     const logger = options.logger || console;
     const dryRun = Boolean(options.dryRun);
+    const onProgress = typeof options.onProgress === 'function' ? options.onProgress : () => {};
     const gh = app.distribution.github;
     const keepMirrorCount = Math.max(1, Number(gh.keepReleases || config.keepReleases || 1));
+    const apiTimeoutMs = Math.max(3000, Number(config.apiTimeoutMs) || 20000);
 
     const apiUrl = `${config.githubApiBase}/repos/${gh.owner}/${gh.repo}/releases?per_page=${Math.max(
       keepMirrorCount + 3,
       6
     )}`;
 
+    onProgress({
+      stage: 'fetching-api',
+      tag: '',
+      readyFiles: 0,
+      totalFiles: 0,
+      currentFile: '',
+      downloadedBytes: 0,
+      totalBytes: 0,
+    });
+
     logger.info(`[sync:${app.id}] 检查 GitHub Releases: ${gh.owner}/${gh.repo} (dryRun=${dryRun})`);
-    const res = await fetch(apiUrl, { headers: buildGithubHeaders(config) });
+    const res = await fetchWithTimeout(
+      apiUrl,
+      { headers: buildGithubHeaders(config) },
+      apiTimeoutMs
+    );
     if (!res.ok) {
       const txt = await res.text().catch(() => '');
       throw new Error(`GitHub API 请求失败: HTTP ${res.status} ${txt.slice(0, 120)}`);
@@ -356,8 +457,36 @@ export async function syncSingleApp(app, options = {}) {
 
     const processedReleases = [];
     const mirroredTags = [];
-    const summary = { downloadedFiles: 0, reusedFiles: 0, failedFiles: 0, prunedDirs: [] };
+    const downloadQueue = [];
+    const summary = {
+      downloadedFiles: 0,
+      reusedFiles: 0,
+      failedFiles: 0,
+      prunedDirs: [],
+      partialErrors: [],
+    };
 
+    const buildManifestSnapshot = (syncedAtIso) => ({
+      schemaVersion: 1,
+      appId: app.id,
+      source: 'campus-mirror',
+      repo: `${gh.owner}/${gh.repo}`,
+      repoUrl: `https://github.com/${gh.owner}/${gh.repo}`,
+      syncedAt: syncedAtIso,
+      syncIntervalMinutes: gh.syncIntervalMinutes ?? config.syncIntervalMinutes,
+      keepReleases: keepMirrorCount,
+      latestTag: processedReleases[0].tag,
+      releases: processedReleases.map((relEntry) => ({
+        ...relEntry,
+        campusAllReady:
+          relEntry.campusMirrored &&
+          relEntry.assets
+            .filter((a) => a.platform !== 'checksums')
+            .every((a) => a.campusReady),
+      })),
+    });
+
+    // 阶段 1：解析 Release、拉取 SHA256SUMS、复用本地已就绪文件、收集待下载队列
     for (let idx = 0; idx < validReleases.length; idx += 1) {
       const rel = validReleases[idx];
       const tag = String(rel.tag_name).trim();
@@ -377,10 +506,16 @@ export async function syncSingleApp(app, options = {}) {
 
       if (shouldMirror && checksumAsset?.browser_download_url) {
         try {
-          const sumRes = await fetch(buildProxiedUrl(checksumAsset.browser_download_url, config), {
-            headers: buildGithubHeaders(config, 'text/plain'),
-            redirect: 'follow',
-          });
+          const sumRes = await fetchWithTimeout(
+            buildProxiedUrl(checksumAsset.browser_download_url, config),
+            {
+              headers: buildGithubHeaders(config, 'text/plain', {
+                includeAuth: !config.githubDownloadProxy,
+              }),
+              redirect: 'follow',
+            },
+            apiTimeoutMs
+          );
           if (sumRes.ok) {
             const sumText = await sumRes.text();
             expectedSums = parseSha256Sums(sumText);
@@ -404,7 +539,7 @@ export async function syncSingleApp(app, options = {}) {
         let campusReady = false;
         let actualSha = expectedSha;
         let actualSize = Number(asset.size || 0);
-        let syncError = '';
+        let needDownload = false;
 
         if (!shouldMirror) {
           campusReady = false;
@@ -421,7 +556,7 @@ export async function syncSingleApp(app, options = {}) {
           actualSha = await computeFileSha256(localPath);
           summary.reusedFiles += 1;
         } else {
-          let needDownload = true;
+          needDownload = true;
           if (fs.existsSync(localPath)) {
             try {
               const st = await fsp.stat(localPath);
@@ -439,38 +574,9 @@ export async function syncSingleApp(app, options = {}) {
               needDownload = true;
             }
           }
-
-          if (needDownload) {
-            try {
-              logger.info(`[sync:${app.id}] 正在下载 ${tag}/${filename} ...`);
-              const dl = await downloadWithSha256(
-                asset.browser_download_url,
-                localPath,
-                expectedSha,
-                config,
-                logger
-              );
-              campusReady = true;
-              actualSize = dl.size;
-              actualSha = dl.sha256;
-              summary.downloadedFiles += 1;
-              logger.info(
-                `[sync:${app.id}] 下载并校验通过: ${tag}/${filename} (${(
-                  actualSize /
-                  1024 /
-                  1024
-                ).toFixed(2)} MB)`
-              );
-            } catch (err) {
-              campusReady = false;
-              syncError = err.message;
-              summary.failedFiles += 1;
-              logger.error(`[sync:${app.id}] 同步资产失败 ${tag}/${filename}: ${err.message}`);
-            }
-          }
         }
 
-        assets.push({
+        const assetRecord = {
           name: filename,
           size: actualSize,
           sha256: actualSha,
@@ -485,8 +591,22 @@ export async function syncSingleApp(app, options = {}) {
           campusUrl: shouldMirror ? buildCampusDownloadUrl(app.id, tag, filename, config) : '',
           campusMirrored: shouldMirror,
           campusReady,
-          syncError: syncError || undefined,
-        });
+          syncError: undefined,
+        };
+        assets.push(assetRecord);
+
+        if (shouldMirror && !dryRun && needDownload) {
+          downloadQueue.push({
+            tag,
+            filename,
+            localPath,
+            expectedSha,
+            url: asset.browser_download_url,
+            priority: meta.priority,
+            isChecksum: meta.platform === 'checksums',
+            assetRecord,
+          });
+        }
       }
 
       assets.sort((a, b) => a.priority - b.priority);
@@ -500,32 +620,122 @@ export async function syncSingleApp(app, options = {}) {
         body: String(rel.body || '').trim(),
         isLatest: idx === 0,
         campusMirrored: shouldMirror,
-        campusAllReady:
-          shouldMirror &&
-          assets.filter((a) => a.platform !== 'checksums').every((a) => a.campusReady),
+        campusAllReady: false,
         assets,
       });
     }
 
-    if (!dryRun) {
+    // 按优先级排序待下载队列（首选安装包最先下完并对外开放）
+    downloadQueue.sort((a, b) => (a.priority || 50) - (b.priority || 50));
+
+    const latestInstallers = (processedReleases[0]?.assets || []).filter(
+      (a) => a.platform !== 'checksums'
+    );
+    const countReadyInstallers = () => latestInstallers.filter((a) => a.campusReady).length;
+    const totalInstallers = latestInstallers.length;
+
+    // 关键改进：拿到 GitHub 清单后立刻落盘一次，前台立即可见最新版本且不再返回 503
+    await writeAppReleaseManifest(config, app.id, buildManifestSnapshot(new Date().toISOString()));
+
+    onProgress({
+      stage: downloadQueue.length > 0 ? 'downloading' : 'finalizing',
+      tag: processedReleases[0].tag,
+      readyFiles: countReadyInstallers(),
+      totalFiles: totalInstallers,
+      currentFile: downloadQueue[0]?.filename || '',
+      downloadedBytes: 0,
+      totalBytes: downloadQueue[0]?.assetRecord?.size || 0,
+    });
+
+    // 阶段 2：逐个下载待同步资产，每完成 1 个立刻原子刷新清单
+    for (const task of downloadQueue) {
+      onProgress({
+        stage: 'downloading',
+        tag: task.tag,
+        readyFiles: countReadyInstallers(),
+        totalFiles: totalInstallers,
+        currentFile: task.filename,
+        downloadedBytes: 0,
+        totalBytes: task.assetRecord.size || 0,
+      });
+
+      try {
+        logger.info(`[sync:${app.id}] 正在下载 ${task.tag}/${task.filename} ...`);
+        const dl = await downloadWithSha256(
+          task.url,
+          task.localPath,
+          task.expectedSha,
+          config,
+          logger,
+          ({ downloadedBytes, totalBytes }) => {
+            onProgress({
+              stage: 'downloading',
+              tag: task.tag,
+              readyFiles: countReadyInstallers(),
+              totalFiles: totalInstallers,
+              currentFile: task.filename,
+              downloadedBytes,
+              totalBytes: totalBytes || task.assetRecord.size || 0,
+            });
+          }
+        );
+        task.assetRecord.campusReady = true;
+        task.assetRecord.size = dl.size;
+        task.assetRecord.sha256 = dl.sha256;
+        task.assetRecord.syncError = undefined;
+        summary.downloadedFiles += 1;
+        logger.info(
+          `[sync:${app.id}] 下载并校验通过: ${task.tag}/${task.filename} (${(
+            dl.size /
+            1024 /
+            1024
+          ).toFixed(2)} MB)`
+        );
+      } catch (err) {
+        task.assetRecord.campusReady = false;
+        task.assetRecord.syncError = err.message;
+        summary.failedFiles += 1;
+        summary.partialErrors.push(`${task.filename}: ${err.message}`);
+        logger.error(`[sync:${app.id}] 同步资产失败 ${task.tag}/${task.filename}: ${err.message}`);
+      }
+
+      // 每处理完 1 个资产立即更新磁盘清单，已就绪安装包马上可校内高速下载
+      await writeAppReleaseManifest(
+        config,
+        app.id,
+        buildManifestSnapshot(new Date().toISOString())
+      );
+
+      onProgress({
+        stage: 'downloading',
+        tag: task.tag,
+        readyFiles: countReadyInstallers(),
+        totalFiles: totalInstallers,
+        currentFile: '',
+        downloadedBytes: 0,
+        totalBytes: 0,
+      });
+    }
+
+    // 仅当本次零失败时才清理旧版目录，避免网络抖动误删现有可用旧版缓存
+    if (!dryRun && summary.failedFiles === 0) {
       summary.prunedDirs = await pruneOldTagDirs(appDownloadsDir, mirroredTags, logger);
     }
 
     const finishedAt = new Date().toISOString();
-    const manifest = {
-      schemaVersion: 1,
-      appId: app.id,
-      source: 'campus-mirror',
-      repo: `${gh.owner}/${gh.repo}`,
-      repoUrl: `https://github.com/${gh.owner}/${gh.repo}`,
-      syncedAt: finishedAt,
-      syncIntervalMinutes: gh.syncIntervalMinutes ?? config.syncIntervalMinutes,
-      keepReleases: keepMirrorCount,
-      latestTag: processedReleases[0].tag,
-      releases: processedReleases,
-    };
-
+    const manifest = buildManifestSnapshot(finishedAt);
     await writeAppReleaseManifest(config, app.id, manifest);
+
+    onProgress({
+      stage: 'done',
+      tag: manifest.latestTag,
+      readyFiles: countReadyInstallers(),
+      totalFiles: totalInstallers,
+      currentFile: '',
+      downloadedBytes: 0,
+      totalBytes: 0,
+    });
+
     logger.info(
       `[sync:${app.id}] 完成: 最新版 ${manifest.latestTag} | 新下载 ${summary.downloadedFiles} / 复用 ${summary.reusedFiles} / 清理 ${summary.prunedDirs.length} / 失败 ${summary.failedFiles}`
     );

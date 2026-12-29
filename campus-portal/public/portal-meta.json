@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "appVersion": "2.5.3",
-  "latestTag": "v2.5.3",
+  "appVersion": "2.5.4",
+  "latestTag": "v2.5.4",
   "mediaVersion": "2.4.2",
   "githubOwner": "platxuanpu",
   "githubRepo": "TripExpense-Assistant",
   "githubRepoUrl": "https://github.com/platxuanpu/TripExpense-Assistant",
-  "publishedAt": "2026-12-28T00:00:00Z",
-  "changelogTitle": "v2.5.3 (2026-12-28)",
-  "changelogBody": "### 校内自研软件共创平台（`apps.qdnpc.edu.cn`）正式随 Release 自动发布\n- **正式接入 `qdnpc-apps-hub/` 一键部署流水线**：将学院正式定稿的校内自研软件共创平台（`qdnpc-apps-hub/`，含「出差报销助手」专属定制单页、GitHub Releases 每 15 分钟自动镜像引擎、Webhook 秒级同步、多软件网页上架后台 `/admin` 与师生反馈收集）完整接入主仓库及 `.github/workflows/release.yml`；每次推送 `v*` Tag 自动执行全链路测试门禁并同步发布 `qdnpc-apps-hub-docker-v*.tar.gz`、`qdnpc-apps-hub-docker-v*.zip` 与独立 `-SHA256SUMS.txt`（严格不增大 Electron 桌面安装包体积）。\n- **主仓与平台同步及双轨防误识别加固**：新增 `scripts/sync-hub-tripexpense.mjs` 与 `npm run hub:{sync,check,test,package,package:release}` 命令统一对齐版本号与最新实机截图；升级 `qdnpc-apps-hub/scripts/package-deploy.mjs` 支持外部版本号与跨平台安全打包校验；同步加固旧版 `campus-portal` 排除规则，确保新旧校内站均绝不会将平台部署包误判为桌面安装包。\n- **完善部署与无损升级说明及仓库发版 SOP**：更新 `qdnpc-apps-hub/DEPLOY.md`、`README.md` 与 Release Notes 模板（含首次 3 步部署与保留 `data/`、`.env`、`downloads/` 的无损升级命令），新增 `test/batch16-apps-hub-release.test.mjs`（全仓 82/82 通过），并将标准发版 SOP 固化为仓库规则 `.agents/rules/release-sop.md`。"
+  "publishedAt": "2026-12-29T00:00:00Z",
+  "changelogTitle": "v2.5.4 (2026-12-29)",
+  "changelogBody": "### 校内共创平台（`qdnpc-apps-hub`）镜像同步根治修复与原生代理直通\n- **渐进式落盘与双重超时保护**：重构 `qdnpc-apps-hub/server/sync-engine.mjs`——获取 GitHub Release 列表后立即落盘初始清单，按优先级逐个下载安装包且**每下完 1 个即原子更新清单对外开放高速下载**；为 GitHub API / `SHA256SUMS.txt` 增设 20 秒请求超时（`API_TIMEOUT_MS`），为大文件下载增设 45 秒流停滞中断重试（`DOWNLOAD_IDLE_TIMEOUT_MS`）；存在部分文件下载失败时严禁清理原有可用旧版缓存。\n- **原生直通 `HTTP_PROXY` / `HTTPS_PROXY` 与 `GITHUB_DOWNLOAD_PROXY` 安全隔离**：`qdnpc-apps-hub/Dockerfile` 升级至 `node:22-alpine` 并预设 `NODE_USE_ENV_PROXY=1`，`docker-compose.yml` 与 `server/config.mjs` 优化 `.env` 透传并自动清理空代理变量，在 `.env` 配置 `HTTPS_PROXY` 或 `GITHUB_DOWNLOAD_PROXY` + 只读 `GITHUB_TOKEN` 后执行 `docker compose up -d --build` 即可原生生效；走第三方 `GITHUB_DOWNLOAD_PROXY` 时自动剥离 `Authorization` 头防 Token 泄露。\n- **根治「校内接口暂不可达」误报与后台 504 超时**：`/api/apps/:id/releases` 在首次同步尚未完成时返回 HTTP `200` + `pending: true` + `syncState`（替代原 `503`），前台准确呈现同步进度与真实报错并自动轮询刷新；管理后台 `/admin` 手动同步改走 `?async=1` 异步触发并每 3 秒实时展示下载百分比进度；同步修正文档中 Webhook 路径为 `/api/admin/sync/<appId>`，补充 5 项平台全链路回归测试。"
 }

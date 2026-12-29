@@ -9,7 +9,40 @@
     appsPage: 1,
     stats: null,
     editingLocalFiles: [],
+    syncPollTimer: null,
   };
+
+  function formatSyncProgress(app) {
+    const rt = app.runtime || {};
+    if (!rt.syncing) return '';
+    const prog = rt.progress || {};
+    const ready = Number.isFinite(prog.readyFiles) ? prog.readyFiles : rt.readyCount || 0;
+    const total = Number.isFinite(prog.totalFiles) ? prog.totalFiles : rt.totalCount || 0;
+    if (prog.stage === 'fetching-api' || prog.stage === 'starting') {
+      return '🔄 同步中：正在连接 GitHub 获取 Release 清单…';
+    }
+    if (prog.currentFile) {
+      const pct =
+        prog.totalBytes > 0
+          ? ` (${Math.min(99, Math.round((prog.downloadedBytes / prog.totalBytes) * 100))}%)`
+          : '';
+      return `🔄 同步中：已就绪 ${ready}/${total || '?'} · 正在拉取 ${prog.currentFile}${pct}`;
+    }
+    return `🔄 同步中：已就绪 ${ready}/${total || '?'}…`;
+  }
+
+  function scheduleAdminSyncPollIfNeeded() {
+    if (state.syncPollTimer) {
+      clearTimeout(state.syncPollTimer);
+      state.syncPollTimer = null;
+    }
+    const anySyncing = state.apps.some((a) => a.runtime?.syncing);
+    if (anySyncing && state.token) {
+      state.syncPollTimer = setTimeout(() => {
+        loadDashboard().catch(() => {});
+      }, 3000);
+    }
+  }
 
   function escapeHtml(str) {
     return String(str ?? '')
@@ -83,6 +116,7 @@
 
     renderAppsList();
     renderFeedbackFilterOptions();
+    scheduleAdminSyncPollIfNeeded();
   }
 
   function renderAdminAppsPagination(totalPages) {
@@ -165,11 +199,18 @@
                   )}</strong>
                   ${
                     app.distribution?.type === 'github-release'
-                      ? ` · 最近同步：${escapeHtml(fmtTime(app.runtime?.syncedAt))}`
+                      ? ` · 校内镜像：<strong>${app.runtime?.readyCount || 0}/${app.runtime?.totalCount || 0}</strong> · 最近同步：${escapeHtml(fmtTime(app.runtime?.syncedAt))}`
                       : ''
                   }
                   · 下载/访问：<strong>${dlCount}</strong> · 反馈：<strong>${fbCount}</strong>
                 </div>
+                ${
+                  app.runtime?.syncing
+                    ? `<div class="row-meta" style="color:#0a62c4;font-weight:600;margin-top:4px;">${escapeHtml(
+                        formatSyncProgress(app)
+                      )}</div>`
+                    : ''
+                }
                 ${
                   app.runtime?.lastError
                     ? `<div class="row-err">⚠️ 最近同步报错：${escapeHtml(app.runtime.lastError)}</div>`
@@ -181,7 +222,9 @@
               <a href="/apps/${encodeURIComponent(app.id)}/" target="_blank" class="btn-outline">预览 ↗</a>
               ${
                 app.distribution?.type === 'github-release'
-                  ? `<button type="button" class="btn-outline" data-sync-app="${escapeHtml(app.id)}">🔄 同步</button>`
+                  ? `<button type="button" class="btn-outline" data-sync-app="${escapeHtml(app.id)}" ${
+                      app.runtime?.syncing ? 'disabled' : ''
+                    }>${app.runtime?.syncing ? '⏳ 同步中…' : '🔄 同步'}</button>`
                   : ''
               }
               <button type="button" class="btn-outline" data-edit-app="${escapeHtml(app.id)}">✏️ 编辑</button>
@@ -394,13 +437,12 @@
     document.getElementById('editorBackdrop').addEventListener('click', closeEditor);
 
     document.getElementById('syncAllBtn').addEventListener('click', async () => {
-      showToast('已触发全站开源软件同步，请稍候…');
+      showToast('已触发全站开源软件后台同步，进度将自动刷新…');
       try {
-        await apiFetch('/api/admin/sync', { method: 'POST' });
+        await apiFetch('/api/admin/sync?async=1', { method: 'POST' });
         await loadDashboard();
-        showToast('✅ 全站同步已完成');
       } catch (err) {
-        showToast(`同步失败：${err.message}`);
+        showToast(`触发同步失败：${err.message}`);
       }
     });
 
@@ -434,14 +476,12 @@
       if (syncBtn) {
         const id = syncBtn.getAttribute('data-sync-app');
         syncBtn.disabled = true;
-        showToast(`正在从 GitHub 同步 ${id} …`);
+        showToast(`已触发 ${id} 后台同步，进度将每 3 秒自动刷新…`);
         try {
-          await apiFetch(`/api/admin/sync/${encodeURIComponent(id)}`, { method: 'POST' });
+          await apiFetch(`/api/admin/sync/${encodeURIComponent(id)}?async=1`, { method: 'POST' });
           await loadDashboard();
-          showToast(`✅ ${id} 同步完成`);
         } catch (err) {
-          showToast(`同步失败：${err.message}`);
-        } finally {
+          showToast(`触发同步失败：${err.message}`);
           syncBtn.disabled = false;
         }
         return;

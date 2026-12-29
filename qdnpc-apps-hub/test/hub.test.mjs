@@ -77,6 +77,40 @@ async function runTests() {
       res.end(binWin);
       return;
     }
+    if (u.pathname === '/repos/qdnpc-dev/partial-tool/releases') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(
+        JSON.stringify([
+          {
+            tag_name: 'v2.1.0',
+            name: 'Partial Tool v2.1.0',
+            draft: false,
+            prerelease: false,
+            published_at: '2026-12-29T06:00:00Z',
+            html_url: 'https://github.com/qdnpc-dev/partial-tool/releases/tag/v2.1.0',
+            body: '渐进落盘与部分失败保旧版测试',
+            assets: [
+              {
+                name: 'PartialTool-2.1.0-win-setup.exe',
+                size: binWin.length,
+                browser_download_url: `${origin}/dl/DemoTool-3.0.0-win-setup.exe`,
+              },
+              {
+                name: 'PartialTool-2.1.0-mac-arm64.dmg',
+                size: 4096,
+                browser_download_url: `${origin}/dl/broken-mac.dmg`,
+              },
+            ],
+          },
+        ])
+      );
+      return;
+    }
+    if (u.pathname === '/dl/broken-mac.dmg') {
+      res.writeHead(500);
+      res.end('upstream download error');
+      return;
+    }
     res.writeHead(404);
     res.end('Not found');
   });
@@ -263,6 +297,66 @@ async function runTests() {
     assert.equal(statsJson.downloads.totalDownloads, 1);
     assert.equal(statsJson.feedback.total, 1);
     console.log('✓ 4. 分应用反馈入库、CSV 防公式注入导出与全站零隐私统计通过');
+
+    // 3.4 首次同步前 /api/apps/:id/releases 返回 200 pending:true（绝不返回 503 触发前端误报）
+    const pendingRes = await fetch(`${base}/api/apps/trip-expense/releases`);
+    assert.equal(pendingRes.status, 200);
+    const pendingJson = await pendingRes.json();
+    assert.equal(pendingJson.ok, true);
+    assert.equal(pendingJson.pending, true);
+    assert.deepEqual(pendingJson.releases, []);
+
+    // 3.5 渐进式落盘 + 部分资产失败不清理旧版缓存 + 后台部分失败告警透传
+    const oldKeepDir = path.join(downloadsDir, 'partial-tool', 'v2.0.0');
+    await fsp.mkdir(oldKeepDir, { recursive: true });
+    const oldFile = path.join(oldKeepDir, 'PartialTool-2.0.0-win-setup.exe');
+    await fsp.writeFile(oldFile, 'KEEP_OLD_VERSION_WHEN_PARTIAL_FAIL');
+
+    const createPartialRes = await fetch(`${base}/api/admin/apps`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({
+        id: 'partial-tool',
+        name: '渐进同步测试工具',
+        subtitle: '验证单文件就绪即落盘与部分失败保旧版',
+        category: 'tools',
+        developer: '网信中心',
+        certification: 'official',
+        status: 'published',
+        pageMode: 'template',
+        platforms: ['windows', 'macos'],
+        syncNow: false,
+        distribution: {
+          type: 'github-release',
+          github: { owner: 'qdnpc-dev', repo: 'partial-tool', keepReleases: 1 },
+        },
+      }),
+    });
+    assert.equal(createPartialRes.status, 201);
+
+    const partialSyncRes = await fetch(`${base}/api/admin/sync/partial-tool`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(partialSyncRes.status, 200);
+    const partialSyncJson = await partialSyncRes.json();
+    assert.equal(partialSyncJson.summary.downloadedFiles, 1);
+    assert.equal(partialSyncJson.summary.failedFiles, 1);
+    assert.equal(partialSyncJson.summary.prunedDirs.length, 0, '存在下载失败时严禁清理旧版目录');
+    assert.equal(fs.existsSync(oldFile), true, '旧版缓存文件必须完整保留');
+    assert.ok(partialSyncJson.warning && partialSyncJson.warning.includes('部分安装包同步失败'));
+
+    const partialRelRes = await fetch(`${base}/api/apps/partial-tool/releases`);
+    assert.equal(partialRelRes.status, 200);
+    const partialRelJson = await partialRelRes.json();
+    assert.equal(partialRelJson.pending, false);
+    const readyAssets = partialRelJson.releases[0].assets.filter((a) => a.campusReady);
+    assert.equal(readyAssets.length, 1, '已下完的安装包必须立即对外开放校内高速下载');
+    assert.ok(
+      partialRelJson.syncState?.lastError?.includes('部分安装包同步失败'),
+      '部分失败原因必须透传至 syncState.lastError'
+    );
+    console.log('✓ 5. 首次同步 200 pending 防误报、渐进落盘与部分失败保旧版通过');
   } finally {
     hub.stopScheduler();
     await new Promise((r) => hub.server.close(r));

@@ -18,7 +18,7 @@
     macArch: null, // 'arm64' | 'x64' | null（零隐私本地探测）
     manifest: null,
     campusManifest: null,
-    latestTag: CONFIG.defaultTag || 'v2.5.3',
+    latestTag: CONFIG.defaultTag || 'v2.5.4',
     selectedTags: new Set(),
     apiAvailable: false,
     pendingMobileDownload: null,
@@ -547,7 +547,7 @@
       source: 'github-fallback',
       syncedAt: campusManifest?.syncedAt || new Date().toISOString(),
       syncIntervalMinutes: campusManifest?.syncIntervalMinutes ?? 15,
-      latestTag: releases[0]?.tag || campusManifest?.latestTag || CONFIG.defaultTag || 'v2.5.3',
+      latestTag: releases[0]?.tag || campusManifest?.latestTag || CONFIG.defaultTag || 'v2.5.4',
       releases,
     };
   }
@@ -569,6 +569,20 @@
     return campusData;
   }
 
+  let syncPollTimer = null;
+
+  function scheduleSyncPollIfNeeded(syncState) {
+    if (syncPollTimer) {
+      clearTimeout(syncPollTimer);
+      syncPollTimer = null;
+    }
+    if (syncState && syncState.syncing) {
+      syncPollTimer = setTimeout(() => {
+        loadReleases({ manualRefresh: false, silent: true });
+      }, 8000);
+    }
+  }
+
   async function loadReleases({ manualRefresh = false, silent = false } = {}) {
     const refreshBtn = document.getElementById('refreshReleasesBtn');
     if (refreshBtn && !silent) {
@@ -577,16 +591,21 @@
     }
 
     let campusData = null;
+    let campusReachable = false;
+    let campusSyncState = null;
     const campusBase = resolveCampusBase();
 
-    // 1. 严格优先走校内同源 /api/releases，其次同源静态 ./releases.json（绝不自动直连 api.github.com）
+    // 1. 严格优先走校内同源 /api/apps/trip-expense/releases，其次同源静态 ./releases.json
     if (campusBase) {
       try {
         campusData = await fetchJsonWithTimeout(`${campusBase}/api/apps/trip-expense/releases`, 4500);
+        campusReachable = true;
         state.apiAvailable = true;
+        campusSyncState = campusData?.syncState || null;
       } catch {
         try {
           campusData = await fetchJsonWithTimeout('./releases.json', 3500);
+          campusReachable = true;
         } catch {
           campusData = null;
         }
@@ -594,37 +613,85 @@
     } else {
       try {
         campusData = await fetchJsonWithTimeout('./releases.json', 3500);
+        campusReachable = true;
       } catch {
         campusData = null;
       }
     }
 
+    scheduleSyncPollIfNeeded(campusSyncState);
+
     if (campusData && Array.isArray(campusData.releases) && campusData.releases.length > 0) {
       state.campusManifest = enrichCampusManifest(campusData);
       renderAllReleaseViews(state.campusManifest);
       if (manualRefresh && !silent) {
-        const interval = state.campusManifest.syncIntervalMinutes || 15;
-        showToast(
-          `已核对校内镜像最新状态：${state.campusManifest.latestTag}（服务端每 ${interval} 分钟自动同步 GitHub）`,
-          3200
+        const latestAssets = (state.campusManifest.releases[0]?.assets || []).filter(
+          (a) => a.platform !== 'checksums'
         );
+        const readyCnt = latestAssets.filter((a) => a.campusReady).length;
+        const totalCnt = latestAssets.length;
+        const interval = state.campusManifest.syncIntervalMinutes || 15;
+        if (campusSyncState?.syncing) {
+          const curFile = campusSyncState.progress?.currentFile
+            ? `，正在拉取 ${campusSyncState.progress.currentFile}`
+            : '';
+          showToast(
+            `校内镜像正在同步 ${state.campusManifest.latestTag}（已就绪 ${readyCnt}/${totalCnt}${curFile}）`,
+            3600
+          );
+        } else if (campusSyncState?.lastError && readyCnt < totalCnt) {
+          showToast(
+            `校内已就绪 ${readyCnt}/${totalCnt} 个安装包（部分同步受阻：${campusSyncState.lastError}）`,
+            4200
+          );
+        } else {
+          showToast(
+            `已核对校内镜像最新状态：${state.campusManifest.latestTag}（校内就绪 ${readyCnt}/${totalCnt}，每 ${interval} 分钟自动同步）`,
+            3200
+          );
+        }
       }
     } else {
-      // 2. 仅当校内 /api/releases 与 ./releases.json 均不可用时，才兜底查询 GitHub API
+      // 2. 校内尚无清单（首次同步未完成或上游连接失败）或接口不可达时，兜底查询 GitHub API
       try {
         const ghList = await fetchJsonWithTimeout(GITHUB_RELEASES_API, 7000, {
           Accept: 'application/vnd.github+json',
         });
         const merged = normalizeGithubReleases(ghList, null);
         if (merged.releases.length > 0) {
+          merged.syncState = campusSyncState;
+          merged.campusReachable = campusReachable;
           renderAllReleaseViews(merged);
           if (manualRefresh && !silent) {
-            showToast(`校内接口暂不可达，已从 GitHub 兜底读取：${merged.latestTag}`);
+            if (campusReachable && campusSyncState?.syncing) {
+              showToast(
+                `校内服务器正在首次同步 GitHub 镜像，暂以 GitHub 清单展示：${merged.latestTag}`,
+                3800
+              );
+            } else if (campusReachable && campusSyncState?.lastError) {
+              showToast(
+                `校内服务器连接 GitHub 失败（${campusSyncState.lastError}），已暂用 GitHub 兜底展示：${merged.latestTag}`,
+                4500
+              );
+            } else if (campusReachable) {
+              showToast(
+                `校内镜像正在初始化，已暂用 GitHub 清单展示：${merged.latestTag}`,
+                3600
+              );
+            } else {
+              showToast(`校内接口暂不可达，已从 GitHub 兜底读取：${merged.latestTag}`);
+            }
           }
         }
       } catch {
         if (manualRefresh && !silent) {
-          showToast('暂未读取到版本清单，请稍后重试');
+          if (campusReachable && campusSyncState?.lastError) {
+            showToast(`校内服务器同步 GitHub 失败：${campusSyncState.lastError}`, 4500);
+          } else if (campusReachable && campusSyncState?.syncing) {
+            showToast('校内服务器正在首次同步 GitHub 清单，请稍候片刻再核对', 3600);
+          } else {
+            showToast('暂未读取到版本清单，请稍后重试');
+          }
         }
       }
     }
@@ -658,27 +725,65 @@
     const syncTimeDisplay = document.getElementById('syncTimeDisplay');
     const syncIndicator = document.getElementById('syncIndicator');
 
-    const hasCampusReady = (latest.assets || []).some(
-      (a) => a.platform !== 'checksums' && a.campusReady
-    );
+    const allInstallers = (latest.assets || []).filter((a) => a.platform !== 'checksums');
+    const readyCount = allInstallers.filter((a) => a.campusReady).length;
+    const totalCount = allInstallers.length;
+    const syncState = manifest.syncState || null;
+    const isSyncing = Boolean(syncState?.syncing);
+    const hasCampusReady = readyCount > 0;
+    const allCampusReady = totalCount > 0 && readyCount === totalCount;
 
-    if (hasCampusReady) {
+    if (allCampusReady) {
       if (sourceBadge) {
         sourceBadge.textContent = '校内高速就绪';
         sourceBadge.className = 'sync-source-tag';
+        sourceBadge.title = `全部 ${totalCount} 个安装包已同步至校内服务器`;
+      }
+      if (syncIndicator) syncIndicator.className = 'sync-indicator';
+    } else if (hasCampusReady) {
+      if (sourceBadge) {
+        sourceBadge.textContent = isSyncing
+          ? `校内同步中 (${readyCount}/${totalCount})`
+          : `校内部分就绪 (${readyCount}/${totalCount})`;
+        sourceBadge.className = 'sync-source-tag';
+        sourceBadge.title = syncState?.lastError
+          ? `部分安装包暂未同步：${syncState.lastError}`
+          : `已有 ${readyCount}/${totalCount} 个安装包可校内高速下载`;
       }
       if (syncIndicator) syncIndicator.className = 'sync-indicator';
     } else {
       if (sourceBadge) {
-        sourceBadge.textContent = '镜像同步中 · 备选 GitHub';
+        if (isSyncing) {
+          sourceBadge.textContent = `镜像同步中 (${readyCount}/${totalCount || '…'}) · 备选 GitHub`;
+        } else if (syncState?.lastError) {
+          sourceBadge.textContent = '校内同步受阻 · 备选 GitHub';
+        } else {
+          sourceBadge.textContent = '镜像同步中 · 备选 GitHub';
+        }
         sourceBadge.className = 'sync-source-tag is-github';
+        sourceBadge.title = syncState?.lastError || '校内服务器正在从 GitHub 拉取安装包，可暂用 GitHub 通道';
       }
       if (syncIndicator) syncIndicator.className = 'sync-indicator is-warning';
     }
 
     if (syncTimeDisplay) {
       const interval = manifest.syncIntervalMinutes || 15;
-      syncTimeDisplay.textContent = `同步于 ${formatDateTime(manifest.syncedAt)} · 服务端每 ${interval} 分钟同步`;
+      if (isSyncing && syncState?.progress?.currentFile) {
+        const pct =
+          syncState.progress.totalBytes > 0
+            ? ` ${Math.min(
+                99,
+                Math.round((syncState.progress.downloadedBytes / syncState.progress.totalBytes) * 100)
+              )}%`
+            : '';
+        syncTimeDisplay.textContent = `正在同步 ${syncState.progress.currentFile}${pct} · 服务端每 ${interval} 分钟自动同步`;
+      } else if (manifest.syncedAt) {
+        syncTimeDisplay.textContent = `同步于 ${formatDateTime(manifest.syncedAt)} · 服务端每 ${interval} 分钟同步`;
+      } else if (syncState?.lastError) {
+        syncTimeDisplay.textContent = `校内同步暂受阻（详见后台日志）· 当前可点 GitHub 下载`;
+      } else {
+        syncTimeDisplay.textContent = `正在首次同步 GitHub · 服务端每 ${interval} 分钟自动同步`;
+      }
     }
 
     renderLatestCards(latest);

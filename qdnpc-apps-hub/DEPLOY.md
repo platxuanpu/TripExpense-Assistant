@@ -73,15 +73,19 @@ rm -rf /tmp/qdnpc-apps-hub-upgrade
 
 ## 三、GitHub 自动定时镜像与 Webhook 秒级同步
 
-- **默认自动定时同步**：平台内置同步引擎，每 **15 分钟**自动检测所有 GitHub 开源软件（含「出差报销助手」）的最新 Release，拉取桌面端安装包并严格核对 `SHA256SUMS.txt`，自动跳过 `qdnpc-apps-hub-docker-*` 与 `tripexpense-campus-portal-docker-*` 部署包，并清理旧版缓存释放空间。
+- **默认自动定时同步（渐进式就绪）**：平台内置同步引擎，每 **15 分钟**自动检测所有 GitHub 开源软件（含「出差报销助手」）的最新 Release；拿到列表后立即落盘版本清单，**每下载并校验完 1 个安装包立即对外开放校内高速下载**（无需干等全部安装包下完），自动跳过 `qdnpc-apps-hub-docker-*` 与 `tripexpense-campus-portal-docker-*` 部署包，并在零失败时清理旧版缓存释放空间。
+- **校园网出口代理与加速说明**：
+  - 容器基于 `node:22-alpine` 且开启 `NODE_USE_ENV_PROXY=1`，在 `.env` 填入 `HTTP_PROXY` / `HTTPS_PROXY` 即可原生生效；
+  - 若校内直连 GitHub 下载大安装包较慢，也可配置 `GITHUB_DOWNLOAD_PROXY`（加速前缀）与只读 `GITHUB_TOKEN`（避免 60 次/小时匿名限流），然后执行 `./deploy.sh` 生效；
+  - 实时进度与具体同步报错可直接在网页后台 `/admin` 查看，或执行 `./deploy.sh status` / `./deploy.sh logs`。
 - **可选 GitHub Webhook 秒级同步**：
   1. 在 `.env` 中配置强随机密钥 `GITHUB_WEBHOOK_SECRET=<你的密钥>` 并重启 `./deploy.sh`；
   2. 在对应 GitHub 仓库的 `Settings → Webhooks → Add webhook` 中填写：
-     - Payload URL：`https://apps.qdnpc.edu.cn/api/webhook/github`
+     - Payload URL：`https://apps.qdnpc.edu.cn/api/admin/sync/<appId>`（例如出差报销助手填 `https://apps.qdnpc.edu.cn/api/admin/sync/trip-expense`）
      - Content type：`application/json`
      - Secret：与 `.env` 中 `GITHUB_WEBHOOK_SECRET` 一致
      - Events：勾选 `Releases`
-  3. 此后每当 GitHub 发布新 Release，校内镜像站会在数秒内自动完成拉取与切换，无需等待 15 分钟轮询。
+  3. 此后每当 GitHub 发布新 Release，校内镜像站会在数秒内自动触发后台拉取与切换，无需等待 15 分钟轮询。
 
 ---
 

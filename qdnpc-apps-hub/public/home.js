@@ -98,9 +98,18 @@
 
   function renderStatusPill(app) {
     if (app.distribution?.type === 'github-release') {
-      return app.runtime?.campusReady
-        ? '<span class="status-green-pill">校内高速镜像就绪</span>'
-        : '<span class="ver-badge">GitHub 开源</span>';
+      if (app.runtime?.campusReady) {
+        const ready = app.runtime.readyCount || 0;
+        const total = app.runtime.totalCount || 0;
+        if (app.runtime.syncing && total > 0 && ready < total) {
+          return `<span class="status-green-pill">校内镜像同步中 ${ready}/${total}</span>`;
+        }
+        return '<span class="status-green-pill">校内高速镜像就绪</span>';
+      }
+      if (app.runtime?.syncing) {
+        return '<span class="ver-badge">正在同步镜像…</span>';
+      }
+      return '<span class="ver-badge">GitHub 开源</span>';
     }
     if (app.distribution?.type === 'local-file') {
       return '<span class="status-green-pill">校内高速直下</span>';
